@@ -14,7 +14,7 @@
       this.keys = {};
       this.touchKeys = {};
       this.astrolabeFocus = false;
-      this.pointerDown = false;
+      this.pointerDown = false; 
       this.dragRing = -1;
       this.dragPrevAngle = 0;
       this.dragAccum = 0;

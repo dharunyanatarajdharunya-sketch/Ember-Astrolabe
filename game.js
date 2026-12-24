@@ -8,7 +8,7 @@
 
   const {
     ARENA, GRAVITY_VECTORS, ACTIONS_PER_SHIFT,
-    clamp, dist, rectOverlap, formatTime, updateMovingPlatforms
+    clamp, dist, rectOverlap, formatTime, updateMovingPlatforms 
   } = window.EA_PHYSICS;
   const { buildLevels } = window.EA_LEVELS;
   const AudioEngine = window.EA_AUDIO;

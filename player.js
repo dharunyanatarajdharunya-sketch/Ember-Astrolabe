@@ -7,7 +7,7 @@
 
   const { GRAVITY_VECTORS, PHYS, clamp, lerp, shortestAngleDiff, moveAndCollide } = global.EA_PHYSICS;
 
-  class Player {
+  class Player { 
     constructor() {
       this.x = 340; 
       this.y = 616;

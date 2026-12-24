@@ -7,7 +7,7 @@
       <stop offset="100%" stop-color="#8c2e0a" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="brass" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffe29a"/>
+      <stop offset="0%" stop-color="#ffe29a"/> 
       <stop offset="50%" stop-color="#cf8f3a"/>
       <stop offset="100%" stop-color="#693c12"/>
     </linearGradient>

@@ -5,7 +5,7 @@
 (function (global) {
   "use strict";
 
-  const WORLD_W = 1280;
+  const WORLD_W = 1280; 
   const WORLD_H = 720;
   const ARENA = { left: 48, right: 1232, top: 76, bottom: 672 };
 

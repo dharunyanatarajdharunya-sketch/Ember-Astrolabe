@@ -16,7 +16,7 @@
       this.fireNode = null;
       this.fireGain = null;
       this.masterGain = null;
-      this.musicGain = null;
+      this.musicGain = null; 
       this.sfxGain = null;
       this.noteIndex = 0;
       this.stepToggle = false;

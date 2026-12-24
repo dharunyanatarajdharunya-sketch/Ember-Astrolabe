@@ -6,7 +6,7 @@ All audio for EMBER ASTROLABE is synthesized procedurally in real time using the
 - Astrolabe ring rotation & alignment chimes
 - Wrong alignment / error tone
 - Star triangulation discovery fanfare
-- Gravity rotation 90-degree shift sound
+- Gravity rotation 90-degree shift sound 
 - Charcoal draft hazard warning hiss & blast
 - Ember shard pickup chime
 - Damage impact, victory fanfare, and game-over chord

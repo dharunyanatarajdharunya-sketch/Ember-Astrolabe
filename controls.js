@@ -9,7 +9,7 @@
   const { WORLD_W, WORLD_H, PHYS } = global.EA_PHYSICS;
 
   class InputController {
-    constructor(game) {
+    constructor(game) { 
       this.game = game;
       this.keys = {};
       this.touchKeys = {};

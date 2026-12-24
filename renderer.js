@@ -11,7 +11,7 @@
     constructor(sprites) {
       this.sprites = sprites;
       this.stonePattern = null;
-      this.bgStars = this.createStars(90);
+      this.bgStars = this.createStars(90); 
     }
 
     createStars(count) {

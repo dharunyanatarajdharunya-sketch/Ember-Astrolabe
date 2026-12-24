@@ -3,7 +3,7 @@ All audio for EMBER ASTROLABE is synthesized procedurally in real time using the
 - Furnace crackle ambience
 - Walking footsteps
 - Jump & land sounds
-- Astrolabe ring rotation & alignment chimes
+- Astrolabe ring rotation & alignment chimes 
 - Wrong alignment / error tone
 - Star triangulation discovery fanfare
 - Gravity rotation 90-degree shift sound 

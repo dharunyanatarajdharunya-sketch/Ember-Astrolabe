@@ -5,7 +5,7 @@
 (function (global) {
   "use strict";
 
-  const { WORLD_W, WORLD_H, ARENA, GRAVITY_VECTORS, clamp, lerpHex } = global.EA_PHYSICS;
+  const { WORLD_W, WORLD_H, ARENA, GRAVITY_VECTORS, clamp, lerpHex } = global.EA_PHYSICS; 
 
   class Renderer {
     constructor(sprites) {

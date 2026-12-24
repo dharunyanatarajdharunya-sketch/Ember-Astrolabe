@@ -9,7 +9,7 @@
   const { WORLD_W, WORLD_H, ARENA } = global.EA_PHYSICS;
 
   const SYMBOLS = [
-    { id: "star", label: "Star", color: "#ffe999" },
+    { id: "star", label: "Star", color: "#ffe999" }, 
     { id: "sun", label: "Sun", color: "#ffbd59" },
     { id: "moon", label: "Moon", color: "#7dd3fc" },
     { id: "comet", label: "Comet", color: "#ff904d" },

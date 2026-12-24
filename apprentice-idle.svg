@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 20" width="64" height="80" shape-rendering="crispEdges">
   <!-- Apprentice Astronomer Pixel Art Sprite -->
   <!-- Pointed Wizard-Astronomer Hat -->
-  <rect x="7" y="0" width="2" height="1" fill="#4a6fa5"/>
+  <rect x="7" y="0" width="2" height="1" fill="#4a6fa5"/> 
   <rect x="6" y="1" width="4" height="1" fill="#3a5a8a"/>
   <rect x="5" y="2" width="6" height="2" fill="#2c456e"/>
   <rect x="8" y="2" width="1" height="1" fill="#ffe89c"/>

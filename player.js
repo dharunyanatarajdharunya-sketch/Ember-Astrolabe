@@ -9,7 +9,7 @@
 
   class Player {
     constructor() {
-      this.x = 340;
+      this.x = 340; 
       this.y = 616;
       this.w = 32;
       this.h = 40;

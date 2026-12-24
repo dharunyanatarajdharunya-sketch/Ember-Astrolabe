@@ -9,7 +9,7 @@
   const WORLD_H = 720;
   const ARENA = { left: 48, right: 1232, top: 76, bottom: 672 };
 
-  // Clockwise 90-degree gravity cycle: Down -> Left -> Up -> Right
+  // Clockwise 90-degree gravity cycle: Down -> Left -> Up -> Right 
   const GRAVITY_VECTORS = [
     { gx: 0, gy: 1, name: "DOWN", symbol: "▼", angle: 0, dialDeg: 0 },
     { gx: -1, gy: 0, name: "LEFT", symbol: "◄", angle: Math.PI / 2, dialDeg: 90 },

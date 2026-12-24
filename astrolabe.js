@@ -11,7 +11,7 @@
 
   class AstrolabeSystem {
     constructor() {
-      this.dragState = null; // { ringIndex, startAngle, lastStepDelta }
+      this.dragState = null; // { ringIndex, startAngle, lastStepDelta } 
       this.triangulationAnim = 0; // 0 -> 1 celebratory triangulation beam surge
       this.triangulating = false;
       this.mismatchPulse = 0;

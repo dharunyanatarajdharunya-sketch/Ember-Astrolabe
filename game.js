@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const {
+  const { 
     ARENA, GRAVITY_VECTORS, ACTIONS_PER_SHIFT,
     clamp, dist, rectOverlap, formatTime, updateMovingPlatforms 
   } = window.EA_PHYSICS;

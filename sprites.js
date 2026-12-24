@@ -7,7 +7,7 @@
   "use strict";
 
   function makeCanvas(w, h) {
-    const c = document.createElement("canvas");
+    const c = document.createElement("canvas"); 
     c.width = w;
     c.height = h;
     const ctx = c.getContext("2d");

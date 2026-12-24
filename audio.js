@@ -9,7 +9,7 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
-      this.musicVolume = 0.55;
+      this.musicVolume = 0.55; 
       this.sfxVolume = 0.75;
       this.started = false;
       this.musicTimer = null;

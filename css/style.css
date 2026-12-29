@@ -218,6 +218,23 @@ body {
   box-shadow: 0 0 18px rgba(34, 197, 94, 0.35);
 }
 
+.hud-level {
+  border-color: rgba(223, 175, 92, 0.58);
+  color: #ffe4b3;
+  font-weight: 700;
+}
+
+.hud-dawn {
+  border-color: rgba(147, 197, 253, 0.45);
+  color: #dbeafe;
+}
+
+.hud-dawn.urgent {
+  border-color: rgba(248, 113, 113, 0.82);
+  color: #fecaca;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+}
+
 .intro-banner {
   position: fixed;
   top: max(50px, calc(env(safe-area-inset-top) + 38px));

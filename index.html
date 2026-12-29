@@ -22,13 +22,19 @@
     <!-- Minimal Iron & Brass HUD (visible after loading) -->
     <header id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-group">
+        <span class="hud-badge hud-level" id="hud-level-badge">LVL 1</span>
+        <span class="hud-badge" id="hud-player">IDLE • 540,618</span>
+        <span class="hud-badge" id="hud-gravity" title="Gravity rotates 90° clockwise every 5th valid action">Gravity:
+          DOWN (0°)</span>
+        <span class="hud-badge" id="hud-actions" title="Valid actions taken / actions until next gravity shift">Actions:
+          0 (5 left)</span>
+        <span class="hud-badge hud-astrolabe" id="hud-astrolabe">Puzzle: 0/5 • Cinder 72%</span>
+        <span class="hud-badge hud-dawn" id="hud-dawn" title="Remaining time before dawn">Dawn: 03:00</span>
         <span class="hud-badge" id="hud-fps">FPS: --</span>
-        <span class="hud-badge" id="hud-player">IDLE • 540,618 • 0px/s</span>
-        <span class="hud-badge" id="hud-gravity" title="Gravity rotates 90° clockwise every 5th valid action">Gravity: DOWN (5 left)</span>
-        <span class="hud-badge hud-astrolabe" id="hud-astrolabe">Cinder: 72% • 0/2 Aligned</span>
       </div>
       <div class="hud-group">
-        <button id="btn-level" class="hud-btn" type="button" title="Switch between Level 1 (Intro) and Level 2 (Deep Foundry)">
+        <button id="btn-level" class="hud-btn" type="button"
+          title="Switch between Level 1 (Intro) and Level 2 (Deep Foundry)">
           Level 1
         </button>
         <button id="btn-mute" class="hud-btn" type="button" title="Toggle Sound (M)">
@@ -86,7 +92,8 @@
         <button id="btn-inner-cw" class="ap-btn" type="button" title="Rotate Inner Ring CW (4)">↻</button>
       </div>
       <div class="ap-actions">
-        <button id="btn-verify-bearing" class="ap-verify-btn" type="button" title="Verify Star Bearing Alignment (V or Click Core)">Verify (V)</button>
+        <button id="btn-verify-bearing" class="ap-verify-btn" type="button"
+          title="Verify Star Bearing Alignment (V or Click Core)">Verify (V)</button>
         <button id="btn-new-target" class="ap-target-btn" type="button" title="Skip to Next Star Bearing">Next</button>
       </div>
       <p class="ap-hint">Keys <kbd>1</kbd><kbd>2</kbd> / <kbd>3</kbd><kbd>4</kbd> • Drag or scroll rings</p>
@@ -122,7 +129,8 @@
       <div class="overlay-card">
         <p class="eyebrow">Introductory Bellows Room</p>
         <h1 class="overlay-title">Ember Astrolabe</h1>
-        <p class="overlay-subtitle">Follow the glowing forge chevrons across the wooden platforms to reach the two-node Cinder Astrolabe and align the star bearings.</p>
+        <p class="overlay-subtitle">Follow the glowing forge chevrons across the wooden platforms to reach the two-node
+          Cinder Astrolabe and align the star bearings.</p>
         <button id="btn-start" class="primary-btn" type="button">Enter Workshop</button>
         <p class="hint"><kbd>A</kbd><kbd>D</kbd> / Click Move • <kbd>W</kbd>/<kbd>Space</kbd> / R-Click Jump •
           <kbd>E</kbd> Interact • <kbd>R</kbd> Restart

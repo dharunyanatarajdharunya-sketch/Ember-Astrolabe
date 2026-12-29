@@ -9,9 +9,12 @@
 
   const hudEl = document.getElementById("hud");
   const hudFpsEl = document.getElementById("hud-fps");
+  const hudLevelBadgeEl = document.getElementById("hud-level-badge");
   const hudPlayerEl = document.getElementById("hud-player");
   const hudGravityEl = document.getElementById("hud-gravity");
+  const hudActionsEl = document.getElementById("hud-actions");
   const hudAstrolabeEl = document.getElementById("hud-astrolabe");
+  const hudDawnEl = document.getElementById("hud-dawn");
   const hudControlsEl = document.getElementById("hud-controls");
   const introBannerEl = document.getElementById("intro-banner");
   const astrolabePanelEl = document.getElementById("astrolabe-panel");
@@ -88,6 +91,12 @@
     if (hudGravityEl) {
       hudGravityEl.classList.toggle("hidden", state === "ready");
     }
+    if (hudActionsEl) {
+      hudActionsEl.classList.toggle("hidden", state === "ready");
+    }
+    if (hudDawnEl) {
+      hudDawnEl.classList.toggle("hidden", state === "ready");
+    }
     if (hudAstrolabeEl) {
       hudAstrolabeEl.classList.toggle("hidden", state === "ready");
     }
@@ -118,9 +127,10 @@
       apPuzzleNameEl.textContent = `${a.puzzleNumber}. ${a.puzzleName}${reqG}`;
     }
     if (hudAstrolabeEl) {
+      const total = a.totalPuzzles || 5;
       hudAstrolabeEl.textContent = a.locked
-        ? `Cinder: ${a.health}% • ALIGNED`
-        : `Cinder: ${a.health}% • ${a.alignedCount}/2 Aligned`;
+        ? `Puzzle: ${a.puzzlesSolved}/${total} • ALIGNED`
+        : `Puzzle: ${a.puzzlesSolved}/${total} • Cinder ${a.health}%`;
       hudAstrolabeEl.classList.toggle("aligned", a.locked);
     }
     if (apResonancesEl) {
@@ -176,11 +186,23 @@
               if (hudFpsEl) hudFpsEl.textContent = `FPS: ${fps}`;
             };
             game.onPlayerUpdate = (p) => {
+              if (hudLevelBadgeEl && p.level) {
+                hudLevelBadgeEl.textContent = `LVL ${p.level}`;
+              }
               if (hudPlayerEl) {
-                hudPlayerEl.textContent = `${p.animation.toUpperCase()} • ${p.x},${p.y} • ${p.speed}px/s`;
+                hudPlayerEl.textContent = `${p.animation.toUpperCase()} • ${p.x},${p.y}`;
               }
               if (hudGravityEl && p.gravityName) {
-                hudGravityEl.textContent = `Gravity: ${p.gravityName} • ${p.actionsUntilShift} left`;
+                hudGravityEl.textContent = `Gravity: ${p.gravityName}`;
+              }
+              if (hudActionsEl && typeof p.validActionCount === "number") {
+                hudActionsEl.textContent = `Actions: ${p.validActionCount} (${p.actionsUntilShift} left)`;
+              }
+              if (hudDawnEl && typeof p.dawnTimeRemaining === "number") {
+                const mins = Math.floor(p.dawnTimeRemaining / 60);
+                const secs = String(p.dawnTimeRemaining % 60).padStart(2, "0");
+                hudDawnEl.textContent = `Dawn: 0${mins}:${secs}`;
+                hudDawnEl.classList.toggle("urgent", p.dawnTimeRemaining <= 30);
               }
               if (introBannerEl && p.introText) {
                 introBannerEl.textContent = p.introText;

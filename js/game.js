@@ -80,12 +80,17 @@ window.GameApp.Game = class Game {
     this.pendingInteractTarget = null;
     this.validActionCount = 0;
     this.introStep = 0;
+    this.dawnTimeRemaining = this.dawnDuration;
     this.toast = { text: "", x: 0, y: 0, timer: 0, duration: 1.6 };
     this.showDebug = false;
 
     // Special Gravity Mechanic: rotates 90° clockwise after every 5th valid player action
     this.validActionCount = 0;
     this.gravityNames = ["DOWN (0°)", "LEFT (90°)", "UP (180°)", "RIGHT (270°)"];
+
+    // Time Remaining Before Dawn (seconds)
+    this.dawnDuration = 180; // 3:00 until dawn
+    this.dawnTimeRemaining = this.dawnDuration;
 
     // Level 1 Introductory Puzzle Guide (0: Movement, 1: Ring Alignment, 2: Star Triangulation, 3: Complete)
     this.introStep = 0;
@@ -629,6 +634,7 @@ window.GameApp.Game = class Game {
     this.pendingInteractTarget = null;
     this.validActionCount = 0;
     this.introStep = 0;
+    this.dawnTimeRemaining = this.dawnDuration;
     this.lastTimestamp = performance.now();
     this.accumulator = 0;
     this._showToast("Workshop Restarted", this.spawnX, this.spawnY - 96);
@@ -722,7 +728,9 @@ window.GameApp.Game = class Game {
       level: this.workshop.level,
       gravityDir: this.player.gravityDir,
       gravityName: this.gravityNames[this.player.gravityDir],
+      validActionCount: this.validActionCount,
       actionsUntilShift: 5 - (this.validActionCount % 5),
+      dawnTimeRemaining: Math.max(0, Math.ceil(this.dawnTimeRemaining)),
       introStep: this.introStep,
       introText: this.introSteps[this.introStep],
       astrolabe: this.workshop.astrolabe.getTelemetry(),
@@ -793,6 +801,9 @@ window.GameApp.Game = class Game {
     }
     if (this.hazardCooldown > 0) {
       this.hazardCooldown = Math.max(0, this.hazardCooldown - dt);
+    }
+    if (this.state === "playing" && this.dawnTimeRemaining > 0) {
+      this.dawnTimeRemaining = Math.max(0, this.dawnTimeRemaining - dt);
     }
 
     this.worldData = this.workshop.getWorldData();

@@ -1,9 +1,11 @@
 /**
- * Core Game Loop — Dark Fantasy Blacksmith Workshop & Playable Character
+ * Core Game Loop — Ember Astrolabe (Keyboard & Mouse Controls)
  *
- * Uses requestAnimationFrame with a fixed-timestep accumulator so
- * player physics, collision resolution, animations, and workshop particles
- * stay smooth and consistent across all displays.
+ * Supports:
+ * - Keyboard: A/D or Arrows (move), W/Up/Space (jump & climb), S+Space (drop),
+ *   E/F (interact with Astrolabe & forge props), R (restart), H (hitboxes), P/Esc (pause)
+ * - Mouse: Left-click/hold canvas (move left/right toward cursor), Right-click (jump),
+ *   Click Ember Astrolabe (align & interact), plus clickable on-screen control buttons
  */
 window.GameApp = window.GameApp || {};
 
@@ -30,11 +32,13 @@ window.GameApp.Game = class Game {
     this.workshop = new window.GameApp.BlacksmithWorkshop(config);
     this.worldData = this.workshop.getWorldData();
 
-    // Main player character spawned near the hero anvil on the main stone floor
-    this.player = new window.GameApp.Player(540, this.worldData.bounds.bottom, config);
+    // Main player character spawned near the hero anvil on the stone floor
+    this.spawnX = 540;
+    this.spawnY = this.worldData.bounds.bottom;
+    this.player = new window.GameApp.Player(this.spawnX, this.spawnY, config);
     this.player.onInteractImpact = (impactX, impactY) => this._handleInteractImpact(impactX, impactY);
 
-    // Input state
+    // Keyboard input state
     this.input = {
       left: false,
       right: false,
@@ -43,10 +47,24 @@ window.GameApp.Game = class Game {
       jumpHeld: false,
     };
 
+    // On-screen button hold state (works cleanly with mouse/touch)
+    this.virtualInput = {
+      left: false,
+      right: false,
+    };
+
+    // Mouse steering & click-to-move state
+    this.mouseMoveTarget = {
+      active: false,
+      x: this.spawnX,
+      dragging: false,
+    };
+    this.buttonJumpTimer = 0;
+
     // Active nearby interactable & floating status feedback toast
     this.activeInteractable = null;
     this.pendingInteractTarget = null;
-    this.toast = { text: "", x: 0, y: 0, timer: 0, duration: 1.5 };
+    this.toast = { text: "", x: 0, y: 0, timer: 0, duration: 1.6 };
     this.showDebug = false;
 
     // Optional UI callback listeners
@@ -70,20 +88,62 @@ window.GameApp.Game = class Game {
       };
     };
 
+    // Prevent browser context menu so right-click can cleanly jump
+    canvas.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
+
     canvas.addEventListener("pointermove", (e) => {
       const pos = toWorld(e.clientX, e.clientY);
       this.workshop.setPointer(pos.x, pos.y, true);
+
+      const overAstrolabe = this.workshop.isPointOnAstrolabe(pos.x, pos.y);
+      this.workshop.astrolabe.hovered = this.state === "playing" && overAstrolabe;
+      canvas.style.cursor = overAstrolabe ? "pointer" : "crosshair";
+
+      // Holding left mouse button smoothly steers toward cursor
+      if (this.state === "playing" && this.mouseMoveTarget.dragging) {
+        this.mouseMoveTarget.x = pos.x;
+        this.mouseMoveTarget.active = true;
+      }
     });
 
     canvas.addEventListener("pointerdown", (e) => {
       const pos = toWorld(e.clientX, e.clientY);
       this.workshop.setPointer(pos.x, pos.y, true);
-      if (this.state === "playing") {
-        this.workshop.stoke(pos.x, pos.y);
+
+      if (this.state !== "playing") return;
+
+      // Right-click = Jump
+      if (e.button === 2) {
+        this.jump(this.input.down);
+        return;
+      }
+
+      // Left-click directly on the Ember Astrolabe = Interact & Align immediately
+      if (e.button === 0 && this.workshop.isPointOnAstrolabe(pos.x, pos.y)) {
+        this.mouseMoveTarget.active = false;
+        this.mouseMoveTarget.dragging = false;
+        this.interactWithAstrolabe();
+        return;
+      }
+
+      // Left-click anywhere else on the workshop canvas = Move toward cursor + subtle spark
+      if (e.button === 0) {
+        this.mouseMoveTarget.x = Math.max(this.worldData.bounds.left, Math.min(this.worldData.bounds.right, pos.x));
+        this.mouseMoveTarget.active = true;
+        this.mouseMoveTarget.dragging = true;
+        const markerY = this.workshop.getShadowSurfaceY(this.mouseMoveTarget.x, Math.min(pos.y, this.worldData.bounds.bottom));
+        this.workshop.setMoveMarker(this.mouseMoveTarget.x, markerY, true);
       }
     });
 
+    window.addEventListener("pointerup", () => {
+      this.mouseMoveTarget.dragging = false;
+    });
+
     canvas.addEventListener("pointerleave", () => {
+      this.workshop.astrolabe.hovered = false;
       this.workshop.setPointer(this.width * 0.5, this.height * 0.5, false);
     });
 
@@ -104,6 +164,11 @@ window.GameApp.Game = class Game {
         return;
       }
 
+      if (e.code === "KeyR" && !e.repeat && (this.state === "playing" || this.state === "paused")) {
+        this.restart();
+        return;
+      }
+
       if (e.code === "KeyH" && !e.repeat) {
         this.toggleDebug();
         return;
@@ -115,15 +180,17 @@ window.GameApp.Game = class Game {
         case "KeyA":
         case "ArrowLeft":
           this.input.left = true;
+          this.mouseMoveTarget.active = false;
           break;
         case "KeyD":
         case "ArrowRight":
           this.input.right = true;
+          this.mouseMoveTarget.active = false;
           break;
         case "KeyW":
         case "ArrowUp":
           this.input.up = true;
-          if (!e.repeat && !this.player.isOnLadder && !this._isOverLadder()) {
+          if (!e.repeat && !this._isOverLadder()) {
             this.player.requestJump(false);
             this.input.jumpHeld = true;
           }
@@ -176,7 +243,6 @@ window.GameApp.Game = class Game {
       this._clearInputs();
     });
 
-    // Pause cleanly when browser tab goes into the background
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.state === "playing") {
         this._clearInputs();
@@ -193,6 +259,32 @@ window.GameApp.Game = class Game {
     this.input.up = false;
     this.input.down = false;
     this.input.jumpHeld = false;
+    this.virtualInput.left = false;
+    this.virtualInput.right = false;
+    this.mouseMoveTarget.active = false;
+    this.mouseMoveTarget.dragging = false;
+  }
+
+  /**
+   * Used by clickable on-screen directional controls.
+   */
+  setVirtualDirection(dir, active) {
+    if (dir === "left") {
+      this.virtualInput.left = active;
+      if (active) this.mouseMoveTarget.active = false;
+    } else if (dir === "right") {
+      this.virtualInput.right = active;
+      if (active) this.mouseMoveTarget.active = false;
+    }
+  }
+
+  /**
+   * Trigger a jump from keyboard, right-click, or on-screen button.
+   */
+  jump(dropDown = false) {
+    if (this.state !== "playing") return;
+    this.buttonJumpTimer = 0.28;
+    this.player.requestJump(dropDown);
   }
 
   _isOverLadder() {
@@ -225,11 +317,25 @@ window.GameApp.Game = class Game {
     return nearest;
   }
 
+  /**
+   * Interact with the nearest workshop prop (or swing the forging hammer).
+   */
   triggerInteraction() {
+    if (this.state !== "playing") return;
     const target = this.activeInteractable;
     if (this.player.triggerInteract(target ? target.x : null)) {
       this.pendingInteractTarget = target;
     }
+  }
+
+  /**
+   * Directly interact with & align the Ember Astrolabe (via mouse click or HUD).
+   */
+  interactWithAstrolabe() {
+    if (this.state !== "playing") return;
+    const astrolabeItem = this.worldData.interactables.find((i) => i.id === "astrolabe");
+    this.player.triggerInteract(this.workshop.astrolabe.x);
+    this.pendingInteractTarget = astrolabeItem || null;
   }
 
   _handleInteractImpact(impactX, impactY) {
@@ -237,12 +343,21 @@ window.GameApp.Game = class Game {
     this.pendingInteractTarget = null;
 
     if (!target) {
-      // Free hammer swing still kicks up a subtle ember spark burst
       this.workshop.stoke(impactX, impactY);
       return;
     }
 
     switch (target.id) {
+      case "astrolabe": {
+        const res = this.workshop.interactAstrolabe();
+        this._showToast(
+          `Astrolabe: ${res.name} (${res.stage}/${res.maxStage})`,
+          this.workshop.astrolabe.x,
+          this.workshop.astrolabe.centerY - 68
+        );
+        this._emitTelemetry();
+        break;
+      }
       case "anvil":
         this.workshop.stoke(632, 548);
         this._showToast("Clang! Blade Tempered", 638, 492);
@@ -262,10 +377,6 @@ window.GameApp.Game = class Game {
       case "boiler_valve":
         this.workshop.valveBurst();
         this._showToast("Pressure Vented", 1074, 444);
-        break;
-      case "blueprint_table":
-        this.workshop.stoke(968, 300);
-        this._showToast("Ember Astrolabe Plan", 968, 260);
         break;
       default:
         this.workshop.stoke(impactX, impactY);
@@ -301,6 +412,24 @@ window.GameApp.Game = class Game {
     this.accumulator = 0;
     this._setState("playing");
     this.workshop.stoke(638, 550);
+    this._emitTelemetry();
+  }
+
+  /**
+   * Restart the game cleanly: reset player, astrolabe alignment, inputs & effects.
+   */
+  restart() {
+    this._clearInputs();
+    this.player.reset(this.spawnX, this.spawnY);
+    this.workshop.reset();
+    this.workshop.stoke(this.spawnX, this.spawnY - 40);
+    this.activeInteractable = null;
+    this.pendingInteractTarget = null;
+    this.lastTimestamp = performance.now();
+    this.accumulator = 0;
+    this._showToast("Workshop Restarted", this.spawnX, this.spawnY - 96);
+    this._setState("playing");
+    this._emitTelemetry();
   }
 
   stokeForge() {
@@ -309,6 +438,7 @@ window.GameApp.Game = class Game {
 
   toggleDebug() {
     this.showDebug = !this.showDebug;
+    this._emitTelemetry();
     return this.showDebug;
   }
 
@@ -331,6 +461,47 @@ window.GameApp.Game = class Game {
     } else if (this.state === "paused") {
       this.resume();
     }
+  }
+
+  _buildEffectiveInput() {
+    let left = this.input.left || this.virtualInput.left;
+    let right = this.input.right || this.virtualInput.right;
+
+    // Apply click-to-move steering if no directional key/button is held
+    if (!left && !right && this.mouseMoveTarget.active) {
+      const dx = this.mouseMoveTarget.x - this.player.x;
+      if (Math.abs(dx) <= 10) {
+        this.mouseMoveTarget.active = false;
+      } else if (dx < 0) {
+        left = true;
+      } else {
+        right = true;
+      }
+    }
+
+    return {
+      left,
+      right,
+      up: this.input.up,
+      down: this.input.down,
+      jumpHeld: this.input.jumpHeld || this.buttonJumpTimer > 0,
+    };
+  }
+
+  _emitTelemetry() {
+    if (typeof this.onPlayerUpdate !== "function") return;
+    const a = this.workshop.astrolabe;
+    this.onPlayerUpdate({
+      x: Math.round(this.player.x),
+      y: Math.round(this.player.y),
+      speed: Math.round(this.player.getSpeed()),
+      animation: this.player.animation,
+      isGrounded: this.player.isGrounded,
+      showDebug: this.showDebug,
+      astrolabeStage: a.stage,
+      astrolabeName: a.stageNames[a.stage],
+      astrolabeMax: a.stageNames.length - 1,
+    });
   }
 
   _loop(timestamp) {
@@ -364,16 +535,9 @@ window.GameApp.Game = class Game {
 
     // Throttle HUD telemetry updates (~15 Hz) so DOM writes stay light
     this.telemetryTimer += clampedDt;
-    if (this.telemetryTimer >= 0.065 && typeof this.onPlayerUpdate === "function") {
+    if (this.telemetryTimer >= 0.065) {
       this.telemetryTimer = 0;
-      this.onPlayerUpdate({
-        x: Math.round(this.player.x),
-        y: Math.round(this.player.y),
-        speed: Math.round(this.player.getSpeed()),
-        animation: this.player.animation,
-        isGrounded: this.player.isGrounded,
-        showDebug: this.showDebug,
-      });
+      this._emitTelemetry();
     }
 
     this.render();
@@ -382,8 +546,13 @@ window.GameApp.Game = class Game {
   update(dt) {
     this.workshop.update(dt);
 
+    if (this.buttonJumpTimer > 0) {
+      this.buttonJumpTimer = Math.max(0, this.buttonJumpTimer - dt);
+    }
+
     const idleInput = { left: false, right: false, up: false, down: false, jumpHeld: false };
-    this.player.update(dt, this.state === "playing" ? this.input : idleInput, this.worldData);
+    const effective = this.state === "playing" ? this._buildEffectiveInput() : idleInput;
+    this.player.update(dt, effective, this.worldData);
 
     this.activeInteractable = this.state === "playing" ? this._findNearestInteractable() : null;
 

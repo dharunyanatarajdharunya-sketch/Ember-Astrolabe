@@ -1,48 +1,52 @@
 /**
  * Application Bootstrap
  *
- * Connects the responsive canvas, loading screen, HUD telemetry, player controls, and workshop loop.
+ * Connects the responsive canvas, loading screen, HUD telemetry,
+ * interactive keyboard & mouse controls, Ember Astrolabe indicator, and workshop loop.
  */
 (function bootstrap() {
   const { CONFIG, CanvasManager, Loader, Game } = window.GameApp;
 
   const hudEl = document.getElementById("hud");
   const hudFpsEl = document.getElementById("hud-fps");
-  const hudResEl = document.getElementById("hud-res");
   const hudPlayerEl = document.getElementById("hud-player");
+  const hudAstrolabeEl = document.getElementById("hud-astrolabe");
   const hudControlsEl = document.getElementById("hud-controls");
   const titleOverlayEl = document.getElementById("title-overlay");
   const pauseOverlayEl = document.getElementById("pause-overlay");
+
   const btnStart = document.getElementById("btn-start");
-  const btnStoke = document.getElementById("btn-stoke");
   const btnDebug = document.getElementById("btn-debug");
+  const btnRestart = document.getElementById("btn-restart");
   const btnPause = document.getElementById("btn-pause");
   const btnResume = document.getElementById("btn-resume");
+  const btnPauseRestart = document.getElementById("btn-pause-restart");
+
+  // Clickable on-screen controls for mouse & touch players
+  const ctrlLeft = document.getElementById("ctrl-left");
+  const ctrlRight = document.getElementById("ctrl-right");
+  const ctrlJump = document.getElementById("ctrl-jump");
+  const ctrlInteract = document.getElementById("ctrl-interact");
+  const ctrlRestart = document.getElementById("ctrl-restart");
 
   let canvasManager;
   let game;
   const loader = new Loader(CONFIG);
 
-  const updateResolutionHud = (info) => {
-    if (hudResEl) {
-      hudResEl.textContent = `${info.displayWidth}×${info.displayHeight}`;
-    }
-  };
-
   const syncUiToState = (state) => {
     titleOverlayEl.classList.toggle("hidden", state !== "ready");
     pauseOverlayEl.classList.toggle("hidden", state !== "paused");
     hudEl.classList.toggle("hidden", state === "loading");
+
     if (hudControlsEl) {
       hudControlsEl.classList.toggle("hidden", state !== "playing");
     }
-
     if (btnPause) {
       btnPause.textContent = state === "paused" ? "Resume" : "Pause";
       btnPause.classList.toggle("hidden", state === "ready");
     }
-    if (btnStoke) {
-      btnStoke.classList.toggle("hidden", state !== "playing");
+    if (btnRestart) {
+      btnRestart.classList.toggle("hidden", state === "ready");
     }
     if (btnDebug) {
       btnDebug.classList.toggle("hidden", state !== "playing");
@@ -50,7 +54,27 @@
     if (hudPlayerEl) {
       hudPlayerEl.classList.toggle("hidden", state === "ready");
     }
+    if (hudAstrolabeEl) {
+      hudAstrolabeEl.classList.toggle("hidden", state === "ready");
+    }
   };
+
+  function bindHoldButton(btn, direction) {
+    if (!btn) return;
+    const press = (e) => {
+      e.preventDefault();
+      btn.classList.add("pressed");
+      if (game) game.setVirtualDirection(direction, true);
+    };
+    const release = () => {
+      btn.classList.remove("pressed");
+      if (game) game.setVirtualDirection(direction, false);
+    };
+    btn.addEventListener("pointerdown", press);
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointerleave", release);
+    btn.addEventListener("pointercancel", release);
+  }
 
   async function init() {
     try {
@@ -60,8 +84,6 @@
           delayMs: 220,
           run: () => {
             canvasManager = new CanvasManager("game-canvas", CONFIG);
-            canvasManager.onResize(updateResolutionHud);
-            updateResolutionHud(canvasManager.getInfo());
           },
         },
         {
@@ -69,7 +91,7 @@
           delayMs: 240,
         },
         {
-          label: "Assembling furnaces, brass gears & player rig...",
+          label: "Assembling Ember Astrolabe & controls...",
           delayMs: 280,
           run: () => {
             game = new Game(canvasManager, CONFIG);
@@ -81,19 +103,38 @@
               if (hudPlayerEl) {
                 hudPlayerEl.textContent = `${p.animation.toUpperCase()} • ${p.x},${p.y} • ${p.speed}px/s`;
               }
+              if (hudAstrolabeEl && typeof p.astrolabeStage === "number") {
+                hudAstrolabeEl.textContent = `Astrolabe: ${p.astrolabeName} (${p.astrolabeStage}/${p.astrolabeMax})`;
+                hudAstrolabeEl.classList.toggle("aligned", p.astrolabeStage === p.astrolabeMax);
+              }
               if (btnDebug) {
                 btnDebug.classList.toggle("active", p.showDebug);
               }
             };
 
             btnStart.addEventListener("click", () => game.start());
-            btnStoke.addEventListener("click", () => game.stokeForge());
+            btnRestart.addEventListener("click", () => game.restart());
+            btnPauseRestart.addEventListener("click", () => game.restart());
             btnDebug.addEventListener("click", () => {
               const active = game.toggleDebug();
               btnDebug.classList.toggle("active", active);
             });
             btnPause.addEventListener("click", () => game.togglePause());
             btnResume.addEventListener("click", () => game.resume());
+            hudAstrolabeEl.addEventListener("click", () => game.interactWithAstrolabe());
+
+            // Wire interactive on-screen controls
+            bindHoldButton(ctrlLeft, "left");
+            bindHoldButton(ctrlRight, "right");
+            ctrlJump.addEventListener("click", () => game.jump(false));
+            ctrlInteract.addEventListener("click", () => {
+              if (game.activeInteractable) {
+                game.triggerInteraction();
+              } else {
+                game.interactWithAstrolabe();
+              }
+            });
+            ctrlRestart.addEventListener("click", () => game.restart());
           },
         },
         {

@@ -30,6 +30,27 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     this.screenShake = 0;
     this.anvilHitFlash = 0;
 
+    // Interactive Ember Astrolabe state (mounted on the right wooden mezzanine)
+    this.astrolabe = {
+      x: 968,
+      baseY: 342,
+      centerY: 264,
+      stage: 0, // 0: Dormant, 1: Solar Drift, 2: Crucible Zenith, 3: Eclipse Harmony
+      stageNames: ["Dormant", "Solar Drift", "Crucible Zenith", "Eclipse Harmony"],
+      spinAngle: 0,
+      pulse: 0,
+      hovered: false,
+      radius: 42,
+    };
+
+    // Subtle click-to-move destination marker on the canvas
+    this.moveMarker = {
+      active: false,
+      x: 0,
+      y: 0,
+      timer: 0,
+    };
+
     // Pointer state in virtual coordinates (for parallax & ember swirl)
     this.pointer = {
       x: this.w * 0.5,
@@ -307,6 +328,74 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
   }
 
   /**
+   * Cycle the Ember Astrolabe through its 4 celestial alignment stages.
+   * Returns { stage, name, maxStage }.
+   */
+  interactAstrolabe() {
+    const a = this.astrolabe;
+    a.stage = (a.stage + 1) % a.stageNames.length;
+    a.pulse = 1.0;
+    this.screenShake = Math.min(5, this.screenShake + 2.6);
+    this.stokeBoost = Math.min(1.4, this.stokeBoost + 0.55);
+
+    // Emit a radiant celestial ember ring burst from the astrolabe core
+    const count = 28;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+      const spd = 85 + Math.random() * 145;
+      this.sparks.push({
+        x: a.x,
+        y: a.centerY,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        gravity: 40,
+        life: 0,
+        maxLife: 0.55 + Math.random() * 0.55,
+        size: 1.8 + Math.random() * 1.8,
+      });
+    }
+
+    return {
+      stage: a.stage,
+      name: a.stageNames[a.stage],
+      maxStage: a.stageNames.length - 1,
+    };
+  }
+
+  /**
+   * Reset dynamic workshop effects & Astrolabe alignment for a clean game restart.
+   */
+  reset() {
+    this.stokeBoost = 0.45;
+    this.anvilHitFlash = 0;
+    this.screenShake = 0;
+    this.sparks = [];
+    this.astrolabe.stage = 0;
+    this.astrolabe.pulse = 0.6;
+    this.astrolabe.hovered = false;
+    this.moveMarker.active = false;
+    this.moveMarker.timer = 0;
+  }
+
+  /**
+   * Update visual click-to-move destination marker.
+   */
+  setMoveMarker(x, y, active = true) {
+    this.moveMarker.x = x;
+    this.moveMarker.y = y;
+    this.moveMarker.active = active;
+    this.moveMarker.timer = active ? 0.9 : 0;
+  }
+
+  /**
+   * Check whether a virtual canvas point hovers over the Ember Astrolabe orb.
+   */
+  isPointOnAstrolabe(x, y) {
+    const a = this.astrolabe;
+    return Math.hypot(x - a.x, y - a.centerY) <= a.radius + 14;
+  }
+
+  /**
    * Return world boundaries, one-way platform colliders, ladders & interactable props.
    */
   getWorldData() {
@@ -327,12 +416,12 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
         { id: "right_ladder", x: 1190, y: 342, width: 34, height: 276 },
       ],
       interactables: [
+        { id: "astrolabe", x: this.astrolabe.x, y: this.astrolabe.centerY + 42, radius: 96, label: "Align Astrolabe" },
         { id: "anvil", x: 638, y: 562, radius: 70, label: "Hammer Blade" },
         { id: "central_furnace", x: 518, y: 548, radius: 80, label: "Stoke Furnace" },
         { id: "left_hearth", x: 188, y: 562, radius: 86, label: "Stoke Smelter" },
         { id: "quenching_trough", x: 826, y: 576, radius: 76, label: "Quench Steam" },
         { id: "boiler_valve", x: 1074, y: 520, radius: 88, label: "Vent Boiler" },
-        { id: "blueprint_table", x: 968, y: 318, radius: 74, label: "Inspect Blueprint" },
       ],
     };
   }
@@ -918,7 +1007,6 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     // Props resting on RIGHT wooden platform (y = 342)
     this._drawWoodenCrate(ctx, 1020, 342, 54, 48);
     this._drawWoodenBarrel(ctx, 1094, 342, 36, 54);
-    this._drawBlueprintTable(ctx, 932, 342);
   }
 
   _drawWoodenPlatform(ctx, x, deckY, width, thickness, postXs, isLeft) {
@@ -1312,6 +1400,19 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     this.anvilHitFlash = Math.max(0, this.anvilHitFlash - dt * 3.2);
     this.screenShake = Math.max(0, this.screenShake - dt * 12);
 
+    // Advance animated Ember Astrolabe rings based on alignment stage
+    const a = this.astrolabe;
+    const speedFactor = 0.45 + a.stage * 0.58 + a.pulse * 1.6;
+    a.spinAngle += dt * speedFactor;
+    a.pulse = Math.max(0, a.pulse - dt * 1.35);
+
+    if (this.moveMarker.active) {
+      this.moveMarker.timer -= dt;
+      if (this.moveMarker.timer <= 0) {
+        this.moveMarker.active = false;
+      }
+    }
+
     // Update pointer velocity decay
     this.pointer.vx *= 0.85;
     this.pointer.vy *= 0.85;
@@ -1443,6 +1544,9 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     this._renderHangingGantry(ctx, heatLevel);
     this._renderHangingLantern(ctx, 212, 118, 128, heatLevel, 0.0);
     this._renderHangingLantern(ctx, 1066, 118, 114, heatLevel, 1.8);
+
+    // 7b. Interactive Ember Astrolabe mounted on the right wooden mezzanine
+    this._renderAstrolabe(ctx, heatLevel);
     ctx.restore();
 
     // 8. Main stone floor & corner barrels/crates
@@ -1450,6 +1554,11 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
 
     // 9. Floor bounce glow & glowing hidden embers in coal heap
     this._renderFloorGlowAndCoal(ctx, heatLevel);
+
+    // 9b. Subtle mouse click-to-move destination ring
+    if (this.moveMarker.active) {
+      this._renderMoveMarker(ctx);
+    }
 
     // 10. Hero foreground quenching trough & master anvil with red-hot blade
     this._renderQuenchingTrough(ctx, heatLevel);
@@ -1490,11 +1599,159 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderAstrolabe(ctx, heatLevel) {
+    const a = this.astrolabe;
+    const x = a.x;
+    const baseY = a.baseY;
+    const cy = a.centerY;
+    const power = 0.35 + a.stage * 0.25 + a.pulse * 0.55 + (a.hovered ? 0.22 : 0);
+
+    ctx.save();
+
+    // Rising celestial beam when astrolabe is aligned beyond Dormant
+    if (a.stage > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const beamAlpha = Math.min(0.32, a.stage * 0.08 + a.pulse * 0.14);
+      const beamGrad = ctx.createLinearGradient(x, cy + 20, x, 0);
+      beamGrad.addColorStop(0, a.stage === 3 ? `rgba(180, 140, 255, ${beamAlpha})` : `rgba(255, 198, 92, ${beamAlpha})`);
+      beamGrad.addColorStop(0.55, a.stage === 3 ? `rgba(120, 165, 255, ${beamAlpha * 0.45})` : `rgba(255, 120, 32, ${beamAlpha * 0.42})`);
+      beamGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(x - 18 - a.stage * 4, 0, 36 + a.stage * 8, cy + 20);
+      ctx.restore();
+    }
+
+    // Obsidian & brass pedestal sitting on the right wooden platform
+    ctx.fillStyle = "#1b171b";
+    ctx.beginPath();
+    ctx.moveTo(x - 24, baseY);
+    ctx.lineTo(x + 24, baseY);
+    ctx.lineTo(x + 14, baseY - 38);
+    ctx.lineTo(x - 14, baseY - 38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#8a5d22";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Pedestal brass cradle arms holding the armillary sphere
+    ctx.strokeStyle = "#c99640";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, cy, a.radius + 5, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+    ctx.fillStyle = "#dfaf5c";
+    ctx.fillRect(x - 16, baseY - 40, 32, 6);
+
+    // Outer additive halo matching alignment stage (warm amber -> celestial gold -> astral violet)
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const coreColor = a.stage === 3 ? "180, 148, 255" : a.stage === 2 ? "255, 214, 112" : "255, 148, 48";
+    const halo = ctx.createRadialGradient(x, cy, 4, x, cy, 92 + a.stage * 18 + a.pulse * 32);
+    halo.addColorStop(0, `rgba(${coreColor}, ${Math.min(0.6, 0.34 * power)})`);
+    halo.addColorStop(0.45, `rgba(${coreColor}, ${Math.min(0.28, 0.13 * power)})`);
+    halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(x, cy, 130, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Hover highlight ring when moused over
+    if (a.hovered) {
+      ctx.strokeStyle = "rgba(255, 232, 168, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(x, cy, a.radius + 14, this.time * 0.8, this.time * 0.8 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Three nested rotating brass celestial rings
+    ctx.save();
+    ctx.translate(x, cy);
+
+    // Ring 1 — outer meridian ring
+    ctx.save();
+    ctx.rotate(a.spinAngle * 0.7);
+    ctx.strokeStyle = "#e0b05c";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, a.radius, a.radius * 0.96, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Degree ticks
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * (a.radius - 5), Math.sin(ang) * (a.radius - 5));
+      ctx.lineTo(Math.cos(ang) * (a.radius + 3), Math.sin(ang) * (a.radius + 3));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Ring 2 — tilted ecliptic ellipse
+    ctx.save();
+    ctx.rotate(-a.spinAngle * 1.15 + 0.55);
+    ctx.strokeStyle = a.stage >= 2 ? "#ffd884" : "#b88234";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, a.radius * 0.84, a.radius * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Orbiting brass moon bead
+    ctx.fillStyle = a.stage === 3 ? "#c7b2ff" : "#fff1c2";
+    ctx.beginPath();
+    ctx.arc(a.radius * 0.84, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Ring 3 — inner arcane ring
+    ctx.save();
+    ctx.rotate(a.spinAngle * 1.65 - 0.8);
+    ctx.strokeStyle = a.stage === 3 ? "#c4b5fd" : "#f0c873";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, a.radius * 0.58, a.radius * 0.28, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#ff9d2e";
+    ctx.beginPath();
+    ctx.arc(-a.radius * 0.58, 0, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Pulsing Ember Star Core
+    const coreR = 9 + Math.sin(this.time * 4.2) * 1.6 + a.stage * 1.5 + a.pulse * 4;
+    const coreGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, coreR);
+    coreGrad.addColorStop(0, "#ffffff");
+    coreGrad.addColorStop(0.45, a.stage === 3 ? "#d8b4fe" : "#ffd27a");
+    coreGrad.addColorStop(1, a.stage === 3 ? "#7c3aed" : "#ff5a14");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  _renderMoveMarker(ctx) {
+    const t = Math.max(0, Math.min(1, this.moveMarker.timer / 0.9));
+    const r = 10 + (1 - t) * 14;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 212, 128, ${t * 0.78})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(this.moveMarker.x, this.moveMarker.y - 2, r, r * 0.32, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   _renderInteractPrompt(ctx, item) {
     const bob = Math.sin(this.time * 4.5) * 4;
     const px = item.x;
-    const py = item.y - 78 + bob;
-    const text = `[E] ${item.label}`;
+    const py = (item.id === "astrolabe" ? this.astrolabe.centerY - 62 : item.y - 78) + bob;
+    const text = `[E / Click] ${item.label}`;
 
     ctx.save();
     ctx.font = '600 12.5px ui-monospace, Menlo, Consolas, monospace';

@@ -157,7 +157,7 @@ window.GameApp.Game = class Game {
         if (ringHit === "core") {
           this.mouseMoveTarget.active = false;
           this.mouseMoveTarget.dragging = false;
-          this.interactWithAstrolabe();
+          this.verifyBearing();
           return;
         }
       }
@@ -267,6 +267,11 @@ window.GameApp.Game = class Game {
         case "KeyF":
           if (!e.repeat) {
             this.triggerInteraction();
+          }
+          break;
+        case "KeyV":
+          if (!e.repeat) {
+            this.verifyBearing();
           }
           break;
         case "Digit1":
@@ -439,7 +444,30 @@ window.GameApp.Game = class Game {
   }
 
   /**
-   * Directly interact with & align the Ember Astrolabe (via mouse click or HUD).
+   * Verify the current Star Bearing alignment and show Correct / Incorrect feedback.
+   */
+  verifyBearing() {
+    if (this.state !== "playing") return;
+    const result = this.workshop.astrolabe.verifyAlignment();
+    if (result.correct) {
+      this.workshop.stoke(this.workshop.astrolabe.x, this.workshop.astrolabe.y);
+      this._showToast(result.message, this.workshop.astrolabe.x, this.workshop.astrolabe.y - 134);
+      // Automatically advance to the next star bearing puzzle after a short celebration
+      const next = this.workshop.interactAstrolabe();
+      this._showToast(
+        `${result.message} → Next: ${next.name}`,
+        this.workshop.astrolabe.x,
+        this.workshop.astrolabe.y - 134
+      );
+    } else {
+      this.workshop.screenShake = Math.min(5, this.workshop.screenShake + 2.4);
+      this._showToast(result.message, this.workshop.astrolabe.x, this.workshop.astrolabe.y - 134);
+    }
+    this._emitTelemetry();
+  }
+
+  /**
+   * Directly interact with & advance to the next Star Bearing target.
    */
   interactWithAstrolabe() {
     if (this.state !== "playing") return;

@@ -42,7 +42,7 @@
     <!-- Compact Central Cinder-Health Astrolabe Control Panel (visible during play) -->
     <aside id="astrolabe-panel" class="astrolabe-panel hidden" aria-label="Cinder-Health Astrolabe Controls">
       <div class="ap-header">
-        <span class="ap-title">Cinder Astrolabe</span>
+        <span class="ap-title" id="ap-puzzle-name">1. Ignis Prime</span>
         <span class="ap-res" id="ap-resonances">★ 0</span>
       </div>
       <div class="ap-health-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"
@@ -66,9 +66,11 @@
         <button id="btn-inner-ccw" class="ap-btn" type="button" title="Rotate Inner Ring CCW (3)">↺</button>
         <button id="btn-inner-cw" class="ap-btn" type="button" title="Rotate Inner Ring CW (4)">↻</button>
       </div>
+      <div class="ap-actions">
+        <button id="btn-verify-bearing" class="ap-verify-btn" type="button" title="Verify Star Bearing Alignment (V or Click Core)">Verify (V)</button>
+        <button id="btn-new-target" class="ap-target-btn" type="button" title="Skip to Next Star Bearing">Next</button>
+      </div>
       <p class="ap-hint">Keys <kbd>1</kbd><kbd>2</kbd> / <kbd>3</kbd><kbd>4</kbd> • Drag or scroll rings</p>
-      <button id="btn-new-target" class="ap-target-btn" type="button" title="Set New Celestial Target Angles">New
-        Target</button>
     </aside>
 
     <!-- Always-Clear On-Screen Keyboard & Mouse Controls Panel (visible during play) -->

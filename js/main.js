@@ -17,6 +17,7 @@
   const pauseOverlayEl = document.getElementById("pause-overlay");
 
   // Astrolabe panel elements
+  const apPuzzleNameEl = document.getElementById("ap-puzzle-name");
   const apResonancesEl = document.getElementById("ap-resonances");
   const apHealthBarEl = document.getElementById("ap-health-bar");
   const apHealthFillEl = document.getElementById("ap-health-fill");
@@ -31,6 +32,7 @@
   const btnOuterCW = document.getElementById("btn-outer-cw");
   const btnInnerCCW = document.getElementById("btn-inner-ccw");
   const btnInnerCW = document.getElementById("btn-inner-cw");
+  const btnVerifyBearing = document.getElementById("btn-verify-bearing");
   const btnNewTarget = document.getElementById("btn-new-target");
 
   const btnStart = document.getElementById("btn-start");
@@ -99,14 +101,17 @@
 
   function updateAstrolabeHud(a) {
     if (!a) return;
+    if (apPuzzleNameEl && a.puzzleName) {
+      apPuzzleNameEl.textContent = `${a.puzzleNumber}. ${a.puzzleName}`;
+    }
     if (hudAstrolabeEl) {
       hudAstrolabeEl.textContent = a.locked
-        ? `Cinder: ${a.health}% • LOCKED`
+        ? `Cinder: ${a.health}% • ALIGNED`
         : `Cinder: ${a.health}% • ${a.alignedCount}/2 Aligned`;
       hudAstrolabeEl.classList.toggle("aligned", a.locked);
     }
     if (apResonancesEl) {
-      apResonancesEl.textContent = `★ ${a.resonances}`;
+      apResonancesEl.textContent = `★ ${a.puzzlesSolved ?? a.resonances}`;
     }
     if (apHealthFillEl) {
       apHealthFillEl.style.width = `${a.health}%`;
@@ -174,6 +179,7 @@
             bindHoldAction(btnOuterCW, (active) => game.setRingButton("outer", 1, active));
             bindHoldAction(btnInnerCCW, (active) => game.setRingButton("inner", -1, active));
             bindHoldAction(btnInnerCW, (active) => game.setRingButton("inner", 1, active));
+            btnVerifyBearing.addEventListener("click", () => game.verifyBearing());
             btnNewTarget.addEventListener("click", () => game.interactWithAstrolabe());
 
             // Wire interactive bottom controls bar

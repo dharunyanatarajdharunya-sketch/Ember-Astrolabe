@@ -28,9 +28,22 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     this.maxHealth = 100;
     this.resonances = 0;
 
+    // Star Bearing Puzzle definitions
+    this.starBearings = [
+      { name: "Ignis Prime", outer: 45, inner: 225 },
+      { name: "Aether Crown", outer: 120, inner: 300 },
+      { name: "Obsidian Zenith", outer: 0, inner: 180 },
+      { name: "Ember Crucible", outer: 270, inner: 90 },
+      { name: "Solstice Forge", outer: 315, inner: 135 },
+    ];
+    this.puzzleIndex = 0;
+    this.puzzlesSolved = 0;
+
     // Visual pulses & feedback
     this.pulse = 0;
     this.lockFlash = 0;
+    this.incorrectFlash = 0;
+    this.lastVerification = null; // { correct: bool, message: string }
     this.wasBothAligned = false;
     this.onDualLock = null;
 
@@ -162,26 +175,85 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
   }
 
   /**
-   * Assign fresh, well-separated celestial alignment targets for both altitude rings.
+   * Assign fresh star bearing targets (cycles through named constellations, then procedural).
    */
   cycleTargets() {
-    const snap = (val) => Math.round(val / 15) * 15;
-    let newOuter = snap(Math.random() * 360);
-    if (Math.abs(CinderAstrolabe.shortestAngleDiff(newOuter, this.outer.angle)) < 45) {
-      newOuter = CinderAstrolabe.normalizeDeg(newOuter + 120);
-    }
-    let newInner = snap(Math.random() * 360);
-    if (Math.abs(CinderAstrolabe.shortestAngleDiff(newInner, this.inner.angle)) < 45) {
-      newInner = CinderAstrolabe.normalizeDeg(newInner + 135);
+    this.puzzleIndex += 1;
+    let newOuter, newInner, name;
+
+    if (this.puzzleIndex < this.starBearings.length) {
+      const preset = this.starBearings[this.puzzleIndex];
+      newOuter = preset.outer;
+      newInner = preset.inner;
+      name = preset.name;
+    } else {
+      const snap = (val) => Math.round(val / 15) * 15;
+      newOuter = snap(Math.random() * 360);
+      if (Math.abs(CinderAstrolabe.shortestAngleDiff(newOuter, this.outer.angle)) < 45) {
+        newOuter = CinderAstrolabe.normalizeDeg(newOuter + 120);
+      }
+      newInner = snap(Math.random() * 360);
+      if (Math.abs(CinderAstrolabe.shortestAngleDiff(newInner, this.inner.angle)) < 45) {
+        newInner = CinderAstrolabe.normalizeDeg(newInner + 135);
+      }
+      name = `Star Bearing #${this.puzzleIndex + 1}`;
+      this.starBearings.push({ name, outer: newOuter, inner: newInner });
     }
 
     this.outer.targetAngle = newOuter;
     this.inner.targetAngle = newInner;
     this.wasBothAligned = false;
+    this.lastVerification = null;
     this.pulse = 0.85;
     this._updateAlignment();
 
-    return { outerTarget: newOuter, innerTarget: newInner };
+    return { name, outerTarget: newOuter, innerTarget: newInner };
+  }
+
+  /**
+   * Explicitly verify whether both astrolabe rings match the required star bearings.
+   * Detects both correct and incorrect alignments with detailed feedback.
+   */
+  verifyAlignment() {
+    this._updateAlignment();
+    const oDiff = Math.round(CinderAstrolabe.shortestAngleDiff(this.outer.angle, this.outer.targetAngle));
+    const iDiff = Math.round(CinderAstrolabe.shortestAngleDiff(this.inner.angle, this.inner.targetAngle));
+
+    if (this.isBothAligned()) {
+      this.puzzlesSolved += 1;
+      this.lockFlash = 1.0;
+      this.pulse = 1.0;
+      this.addHealth(15);
+      const current = this.starBearings[this.puzzleIndex] || { name: "Star Bearing" };
+      this.lastVerification = {
+        correct: true,
+        message: `Correct! ${current.name} Aligned`,
+      };
+      return {
+        correct: true,
+        message: this.lastVerification.message,
+        outerDiff: oDiff,
+        innerDiff: iDiff,
+      };
+    }
+
+    // Incorrect alignment detected
+    this.incorrectFlash = 1.0;
+    this.health = Math.max(8, this.health - 4);
+    const parts = [];
+    if (!this.outer.aligned) parts.push(`Outer off ${oDiff > 0 ? "+" : ""}${oDiff}°`);
+    if (!this.inner.aligned) parts.push(`Inner off ${iDiff > 0 ? "+" : ""}${iDiff}°`);
+
+    this.lastVerification = {
+      correct: false,
+      message: `Incorrect! ${parts.join(" • ")}`,
+    };
+    return {
+      correct: false,
+      message: this.lastVerification.message,
+      outerDiff: oDiff,
+      innerDiff: iDiff,
+    };
   }
 
   addHealth(amount) {
@@ -192,13 +264,17 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
   reset() {
     this.health = 72;
     this.resonances = 0;
+    this.puzzleIndex = 0;
+    this.puzzlesSolved = 0;
     this.pulse = 0.65;
     this.lockFlash = 0;
+    this.incorrectFlash = 0;
+    this.lastVerification = null;
     this.outer.angle = 300;
-    this.outer.targetAngle = 45;
+    this.outer.targetAngle = this.starBearings[0].outer;
     this.outer.dragging = false;
     this.inner.angle = 110;
-    this.inner.targetAngle = 225;
+    this.inner.targetAngle = this.starBearings[0].inner;
     this.inner.dragging = false;
     this.wasBothAligned = false;
     this._updateAlignment();
@@ -238,6 +314,7 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     this.time += dt;
     this.pulse = Math.max(0, this.pulse - dt * 1.1);
     this.lockFlash = Math.max(0, this.lockFlash - dt * 1.35);
+    this.incorrectFlash = Math.max(0, this.incorrectFlash - dt * 1.8);
 
     // Living Cinder-Health response based on alignment status
     const count = this.getAlignmentCount();
@@ -254,6 +331,7 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
   }
 
   getTelemetry() {
+    const current = this.starBearings[this.puzzleIndex] || { name: "Star Bearing" };
     return {
       health: Math.round(this.health),
       maxHealth: this.maxHealth,
@@ -266,6 +344,10 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
       alignedCount: this.getAlignmentCount(),
       locked: this.isBothAligned(),
       resonances: this.resonances,
+      puzzleName: current.name,
+      puzzleNumber: this.puzzleIndex + 1,
+      puzzlesSolved: this.puzzlesSolved,
+      incorrectFlash: this.incorrectFlash,
     };
   }
 
@@ -349,6 +431,18 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
       ctx.lineWidth = 4 * this.lockFlash + 1;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 11. Crimson warning flash ring when an incorrect alignment is verified
+    if (this.incorrectFlash > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = `rgba(248, 113, 113, ${this.incorrectFlash * 0.85})`;
+      ctx.lineWidth = 5 * this.incorrectFlash + 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, this.frameRadius + 8, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }

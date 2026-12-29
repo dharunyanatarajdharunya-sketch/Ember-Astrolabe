@@ -495,7 +495,7 @@ window.GameApp.Game = class Game {
    */
   verifyBearing() {
     if (this.state !== "playing") return;
-    const result = this.workshop.astrolabe.verifyAlignment();
+    const result = this.workshop.astrolabe.verifyAlignment(this.player.gravityDir);
     if (result.correct) {
       if (this.introStep === 2) {
         this.introStep = 3;

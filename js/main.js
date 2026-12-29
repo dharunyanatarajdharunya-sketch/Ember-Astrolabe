@@ -110,10 +110,12 @@
     btn.addEventListener("pointercancel", release);
   }
 
-  function updateAstrolabeHud(a) {
+  function updateAstrolabeHud(a, p = null) {
     if (!a) return;
     if (apPuzzleNameEl && a.puzzleName) {
-      apPuzzleNameEl.textContent = `${a.puzzleNumber}. ${a.puzzleName}`;
+      const gLabels = ["DOWN", "LEFT", "UP", "RIGHT"];
+      const reqG = p && p.level === 2 ? ` • G:${gLabels[a.reqGravity ?? 0]}` : "";
+      apPuzzleNameEl.textContent = `${a.puzzleNumber}. ${a.puzzleName}${reqG}`;
     }
     if (hudAstrolabeEl) {
       hudAstrolabeEl.textContent = a.locked
@@ -184,7 +186,7 @@
                 introBannerEl.textContent = p.introText;
                 introBannerEl.classList.toggle("complete", p.introStep >= 3);
               }
-              updateAstrolabeHud(p.astrolabe);
+              updateAstrolabeHud(p.astrolabe, p);
               if (btnDebug) {
                 btnDebug.classList.toggle("active", p.showDebug);
               }

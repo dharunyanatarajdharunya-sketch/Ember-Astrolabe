@@ -29,13 +29,13 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     this.resonances = 0;
     this.level1SafeMode = true; // Level 1: no dying charcoal drafts draining Cinder Health
 
-    // Star Bearing Puzzle definitions
+    // Star Bearing Puzzle definitions (with required gravity orientation for Level 2 challenge)
     this.starBearings = [
-      { name: "Ignis Prime", outer: 45, inner: 225 },
-      { name: "Aether Crown", outer: 120, inner: 300 },
-      { name: "Obsidian Zenith", outer: 0, inner: 180 },
-      { name: "Ember Crucible", outer: 270, inner: 90 },
-      { name: "Solstice Forge", outer: 315, inner: 135 },
+      { name: "Ignis Prime", outer: 45, inner: 225, reqGravity: 0 },
+      { name: "Aether Crown", outer: 120, inner: 300, reqGravity: 1 },
+      { name: "Obsidian Zenith", outer: 0, inner: 180, reqGravity: 2 },
+      { name: "Ember Crucible", outer: 270, inner: 90, reqGravity: 3 },
+      { name: "Solstice Forge", outer: 315, inner: 135, reqGravity: 0 },
     ];
     this.puzzleIndex = 0;
     this.puzzlesSolved = 0;
@@ -219,17 +219,19 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
    * Explicitly verify whether both astrolabe rings match the required star bearings.
    * Detects both correct and incorrect alignments with detailed feedback.
    */
-  verifyAlignment() {
+  verifyAlignment(currentGravityDir = 0) {
     this._updateAlignment();
     const oDiff = Math.round(CinderAstrolabe.shortestAngleDiff(this.outer.angle, this.outer.targetAngle));
     const iDiff = Math.round(CinderAstrolabe.shortestAngleDiff(this.inner.angle, this.inner.targetAngle));
+    const current = this.starBearings[this.puzzleIndex] || { name: "Star Bearing", reqGravity: 0 };
+    const gravityNames = ["DOWN (0°)", "LEFT (90°)", "UP (180°)", "RIGHT (270°)"];
+    const gravityOk = this.level1SafeMode || currentGravityDir === (current.reqGravity ?? 0);
 
-    if (this.isBothAligned()) {
+    if (this.isBothAligned() && gravityOk) {
       this.puzzlesSolved += 1;
       this.lockFlash = 1.0;
       this.pulse = 1.0;
       this.addHealth(15);
-      const current = this.starBearings[this.puzzleIndex] || { name: "Star Bearing" };
       const isTriangulationComplete = this.puzzlesSolved > 0 && this.puzzlesSolved % this.totalPuzzles === 0;
       if (isTriangulationComplete) {
         this.triangulated = true;
@@ -252,12 +254,13 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
       };
     }
 
-    // Incorrect alignment detected
+    // Incorrect alignment or gravity mismatch detected
     this.incorrectFlash = 1.0;
-    this.health = Math.max(8, this.health - 4);
+    this.health = Math.max(8, this.health - (this.level1SafeMode ? 0 : 4));
     const parts = [];
     if (!this.outer.aligned) parts.push(`Outer off ${oDiff > 0 ? "+" : ""}${oDiff}°`);
     if (!this.inner.aligned) parts.push(`Inner off ${iDiff > 0 ? "+" : ""}${iDiff}°`);
+    if (!gravityOk) parts.push(`Need Gravity ${gravityNames[current.reqGravity ?? 0]}`);
 
     this.lastVerification = {
       correct: false,
@@ -367,6 +370,7 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
       resonances: this.resonances,
       puzzleName: current.name,
       puzzleNumber: this.puzzleIndex + 1,
+      reqGravity: current.reqGravity ?? 0,
       puzzlesSolved: this.puzzlesSolved,
       totalPuzzles: this.totalPuzzles,
       triangulated: this.triangulated,

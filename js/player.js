@@ -18,20 +18,23 @@ window.GameApp.Player = class Player {
     this.x = startX;
     this.y = startY;
 
-    // Velocity (px/s)
+    // Velocity (px/s) & acceleration (px/s²) 
     this.vx = 0;
     this.vy = 0;
+    this.ax = 0;
+    this.ay = 0;
 
     // Movement & physics speed properties
     this.moveSpeed = 295;
-    this.climbSpeed = 190;
+    this.climbSpeed = 195;
     this.groundAccel = 2250;
     this.groundDecel = 2500;
     this.airAccel = 1480;
     this.airDrag = 620;
-    this.jumpSpeed = 615;
+    this.jumpSpeed = 655; // Reaches ~155px height (clears floor -> mid-step -> mezzanine)
     this.gravity = 1380;
-    this.maxFallSpeed = 860;
+    this.maxFallSpeed = 880;
+    this.maxSubStepPx = 6; // Anti-tunneling sub-step threshold
 
     // Collision box properties (relative to foot-center anchor x, y)
     this.width = 34;
@@ -46,6 +49,7 @@ window.GameApp.Player = class Player {
     // Collision & state flags updated each fixed physics step
     this.isGrounded = false;
     this.isOnPlatform = false;
+    this.isOnOneWay = false;
     this.isOnLadder = false;
     this.dropThroughTimer = 0;
     this.collisionFlags = {
@@ -127,14 +131,16 @@ window.GameApp.Player = class Player {
 
   /**
    * Queue a jump (called on key press so jump buffering feels crisp).
+   * Drop-through only applies on one-way ladder hatches, never solid platforms.
    */
   requestJump(dropDown = false) {
-    if (dropDown && this.isOnPlatform && !this.isOnLadder) {
-      this.dropThroughTimer = 0.22;
+    if (dropDown && this.isOnOneWay && !this.isOnLadder) {
+      this.dropThroughTimer = 0.24;
       this.isGrounded = false;
       this.isOnPlatform = false;
+      this.isOnOneWay = false;
       this.y += 4;
-      this.vy = 95;
+      this.vy = 110;
       return;
     }
     this.jumpBufferTimer = this.jumpBufferDuration;
@@ -192,6 +198,8 @@ window.GameApp.Player = class Player {
     this.collisionFlags.bottom = false;
     this.collisionFlags.left = false;
     this.collisionFlags.right = false;
+    this.ax = 0;
+    this.ay = 0;
 
     if (this.dropThroughTimer > 0) {
       this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
@@ -253,13 +261,18 @@ window.GameApp.Player = class Player {
         const targetVx = moveDir * this.moveSpeed;
         const delta = targetVx - this.vx;
         const maxStep = accel * dt;
-        this.vx += Math.abs(delta) <= maxStep ? delta : Math.sign(delta) * maxStep;
+        const dv = Math.abs(delta) <= maxStep ? delta : Math.sign(delta) * maxStep;
+        this.vx += dv;
+        this.ax = dt > 0 ? dv / dt : 0;
       } else {
         const maxStep = decel * dt;
         if (Math.abs(this.vx) <= maxStep) {
+          this.ax = dt > 0 ? -this.vx / dt : 0;
           this.vx = 0;
         } else {
-          this.vx -= Math.sign(this.vx) * maxStep;
+          const dv = -Math.sign(this.vx) * maxStep;
+          this.vx += dv;
+          this.ax = dt > 0 ? dv / dt : 0;
         }
       }
     }
@@ -269,6 +282,7 @@ window.GameApp.Player = class Player {
       this.vy = -this.jumpSpeed;
       this.isGrounded = false;
       this.isOnPlatform = false;
+      this.isOnOneWay = false;
       this.isOnLadder = false;
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
@@ -277,32 +291,55 @@ window.GameApp.Player = class Player {
       this._spawnDustBurst(this.x, this.y, 6);
     }
 
-    // Vertical velocity (ladder climbing vs gravity)
+    // Vertical velocity (ladder climbing vs gravity acceleration)
     if (this.isOnLadder) {
       this.vy = climbDir * this.climbSpeed;
+      this.ay = 0;
       this.isGrounded = false;
       this.isOnPlatform = false;
+      this.isOnOneWay = false;
     } else {
-      // Variable jump height: releasing jump early gives a crisper short hop
+      // Variable jump height: releasing jump early adds downward gravity for tighter hops
+      let g = this.gravity;
       if (!input.jumpHeld && this.vy < -180) {
-        this.vy += this.gravity * 1.45 * dt;
+        g += this.gravity * 1.45;
       }
-      this.vy = Math.min(this.maxFallSpeed, this.vy + this.gravity * dt);
+      this.ay = g;
+      this.vy = Math.min(this.maxFallSpeed, this.vy + g * dt);
     }
 
     const wasGrounded = this.isGrounded;
-    const prevBottom = this.y;
     const prevVy = this.vy;
+    const hadTopHitBefore = false;
 
-    // 1. Move & resolve horizontal collisions against solid colliders and world walls
-    this.x += this.vx * dt;
-    this._resolveHorizontalCollisions(world);
+    // Anti-tunneling sub-stepped movement & axis-separated solid AABB collision resolution
+    const maxDisp = Math.max(Math.abs(this.vx * dt), Math.abs(this.vy * dt));
+    const steps = Math.max(1, Math.ceil(maxDisp / this.maxSubStepPx));
+    const subDt = dt / steps;
 
-    // 2. Move & resolve vertical collisions against solid floor + one-way wooden platforms
-    this.y += this.vy * dt;
     this.isGrounded = false;
     this.isOnPlatform = false;
-    this._resolveVerticalCollisions(world, prevBottom);
+    this.isOnOneWay = false;
+
+    for (let s = 0; s < steps; s++) {
+      // 1. Horizontal step + solid wall/platform/prop resolution
+      this.x += this.vx * subDt;
+      this._resolveHorizontalCollisions(world);
+
+      // 2. Vertical step + floor/ceiling/solid platform/hatch resolution
+      const prevBottom = this.y;
+      this.y += this.vy * subDt;
+      this._resolveVerticalCollisions(world, prevBottom);
+    }
+
+    // Final hard clamp against outer room walls, ceiling & floor (zero escape guarantee)
+    this._clampToWorldBounds(world);
+
+    // Ceiling / underside bonk squash feedback
+    if (!hadTopHitBefore && this.collisionFlags.top && prevVy < -140) {
+      this.scaleX = 1.12;
+      this.scaleY = 0.88;
+    }
 
     // Landing squash & ash puff feedback
     if (!wasGrounded && this.isGrounded && prevVy > 180) {
@@ -432,27 +469,59 @@ window.GameApp.Player = class Player {
 
       if (c.oneWay) {
         if (this.dropThroughTimer > 0 || this.isOnLadder) continue;
-        // Land on top only when falling through the top surface
+        // Land on top of ladder hatch only when descending
         if (this.vy >= 0 && prevBottom <= c.y + 8 && this.y >= c.y) {
           this.y = c.y;
           this.vy = 0;
           this.isGrounded = true;
           this.isOnPlatform = true;
+          this.isOnOneWay = true;
           this.collisionFlags.bottom = true;
         }
       } else {
         if (!this.collidesWith(c)) continue;
         if (this.vy >= 0 && prevBottom <= c.y + 10) {
+          // Land firmly on top of solid platform / prop
           this.y = c.y;
           this.vy = 0;
           this.isGrounded = true;
+          this.isOnPlatform = true;
+          this.isOnOneWay = false;
           this.collisionFlags.bottom = true;
         } else if (this.vy < 0) {
+          // Solid underside blocks jumping straight through platforms
           this.y = c.y + c.height - this.collider.offsetY;
           this.vy = 0;
           this.collisionFlags.top = true;
         }
       }
+    }
+  }
+
+  _clampToWorldBounds(world) {
+    const bounds = world.bounds || { left: 26, right: 1254, top: 24, bottom: 618 };
+    const b = this.getBounds();
+
+    if (b.left < bounds.left) {
+      this.x = bounds.left - this.collider.offsetX;
+      if (this.vx < 0) this.vx = 0;
+      this.collisionFlags.left = true;
+    } else if (b.right > bounds.right) {
+      this.x = bounds.right - (this.collider.offsetX + this.collider.width);
+      if (this.vx > 0) this.vx = 0;
+      this.collisionFlags.right = true;
+    }
+
+    if (b.top < bounds.top) {
+      this.y = bounds.top - this.collider.offsetY;
+      if (this.vy < 0) this.vy = 0;
+      this.collisionFlags.top = true;
+    }
+    if (this.y > bounds.bottom) {
+      this.y = bounds.bottom;
+      if (this.vy > 0) this.vy = 0;
+      this.isGrounded = true;
+      this.collisionFlags.bottom = true;
     }
   }
 
@@ -940,12 +1009,12 @@ window.GameApp.Player = class Player {
     ctx.lineTo(b.centerX + this.vx * 0.12, b.centerY + this.vy * 0.12);
     ctx.stroke();
 
-    // Compact label above head
-    ctx.font = '600 11px ui-monospace, Menlo, Consolas, monospace';
+    // Compact telemetry label above head
+    ctx.font = '600 10.5px ui-monospace, Menlo, Consolas, monospace';
     ctx.textAlign = "center";
     ctx.fillStyle = "#fef3c7";
     ctx.fillText(
-      `${this.animation.toUpperCase()} (${Math.round(this.x)}, ${Math.round(this.y)})`,
+      `${this.animation.toUpperCase()} pos(${Math.round(this.x)},${Math.round(this.y)}) v(${Math.round(this.vx)},${Math.round(this.vy)})`,
       this.x,
       b.top - 8
     );

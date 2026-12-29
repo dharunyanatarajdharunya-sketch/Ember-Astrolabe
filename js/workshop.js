@@ -402,14 +402,24 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     return {
       bounds: { left: 26, right: 1254, top: 24, bottom: 618 },
       colliders: [
-        // Left & right wooden mezzanine platforms (one-way standable)
-        { id: "left_platform", x: 0, y: 365, width: 388, height: 22, oneWay: true },
-        { id: "right_platform", x: 886, y: 342, width: 394, height: 22, oneWay: true },
-        // Elevated wooden crates on mezzanines (standable)
-        { id: "left_crate", x: 152, y: 321, width: 48, height: 44, oneWay: true },
-        { id: "right_crate", x: 1020, y: 294, width: 54, height: 48, oneWay: true },
-        // Hero anvil face (standable!)
-        { id: "anvil_top", x: 584, y: 552, width: 108, height: 14, oneWay: true },
+        // --- LEFT WOODEN MEZZANINE (solid slabs + ladder hatch at x:56..104) ---
+        { id: "left_platform_end", x: 0, y: 365, width: 56, height: 22, oneWay: false },
+        { id: "left_ladder_hatch", x: 56, y: 365, width: 48, height: 22, oneWay: true },
+        { id: "left_platform_main", x: 104, y: 365, width: 284, height: 22, oneWay: false },
+
+        // --- RIGHT WOODEN MEZZANINE (solid slabs + ladder hatch at x:1182..1232) ---
+        { id: "right_platform_main", x: 886, y: 342, width: 296, height: 22, oneWay: false },
+        { id: "right_ladder_hatch", x: 1182, y: 342, width: 50, height: 22, oneWay: true },
+        { id: "right_platform_end", x: 1232, y: 342, width: 48, height: 22, oneWay: false },
+
+        // --- SOLID MID-LEVEL STEPPING PLATFORMS (open sky jump path to both mezzanines) ---
+        { id: "left_step_platform", x: 356, y: 492, width: 108, height: 18, oneWay: false },
+        { id: "right_step_platform", x: 758, y: 482, width: 116, height: 18, oneWay: false },
+
+        // --- SOLID WORKSHOP PROPS (cannot walk or pass through) ---
+        { id: "left_crate", x: 152, y: 321, width: 48, height: 44, oneWay: false },
+        { id: "right_crate", x: 1020, y: 294, width: 54, height: 48, oneWay: false },
+        { id: "anvil_solid", x: 584, y: 552, width: 108, height: 66, oneWay: false },
       ],
       ladders: [
         { id: "left_ladder", x: 64, y: 365, width: 32, height: 253 },
@@ -417,8 +427,8 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ],
       interactables: [
         { id: "astrolabe", x: this.astrolabe.x, y: this.astrolabe.centerY + 42, radius: 96, label: "Align Astrolabe" },
-        { id: "anvil", x: 638, y: 562, radius: 70, label: "Hammer Blade" },
-        { id: "central_furnace", x: 518, y: 548, radius: 80, label: "Stoke Furnace" },
+        { id: "anvil", x: 638, y: 562, radius: 92, label: "Hammer Blade" },
+        { id: "central_furnace", x: 508, y: 548, radius: 74, label: "Stoke Furnace" },
         { id: "left_hearth", x: 188, y: 562, radius: 86, label: "Stoke Smelter" },
         { id: "quenching_trough", x: 826, y: 576, radius: 76, label: "Quench Steam" },
         { id: "boiler_valve", x: 1074, y: 520, radius: 88, label: "Vent Boiler" },
@@ -1007,6 +1017,38 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     // Props resting on RIGHT wooden platform (y = 342)
     this._drawWoodenCrate(ctx, 1020, 342, 54, 48);
     this._drawWoodenBarrel(ctx, 1094, 342, 36, 54);
+
+    // Solid mid-level iron-bracketed wooden stepping platforms (exact visual match to colliders)
+    this._drawStepPlatform(ctx, 356, 492, 108, 18);
+    this._drawStepPlatform(ctx, 758, 482, 116, 18);
+  }
+
+  _drawStepPlatform(ctx, x, y, w, h) {
+    ctx.save();
+    // Forged iron support brackets tucked under the deck
+    ctx.strokeStyle = "#242126";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x + 16, y + h);
+    ctx.lineTo(x + 6, y + h + 20);
+    ctx.moveTo(x + w - 16, y + h);
+    ctx.lineTo(x + w - 6, y + h + 20);
+    ctx.stroke();
+
+    // Heavy wood plank body
+    this._drawWoodBeam(ctx, x, y, w, h, "#593822", "#22130b");
+
+    // Iron end caps & brass rivets
+    ctx.fillStyle = "#222026";
+    ctx.fillRect(x, y - 1, 10, h + 2);
+    ctx.fillRect(x + w - 10, y - 1, 10, h + 2);
+    this._drawRivets(ctx, x + 5, y + 5, x + 5, y + h - 5, 2, 1.6);
+    this._drawRivets(ctx, x + w - 5, y + 5, x + w - 5, y + h - 5, 2, 1.6);
+
+    // Warm rim-light bevel along top surface
+    ctx.fillStyle = "rgba(255, 206, 134, 0.24)";
+    ctx.fillRect(x + 2, y, w - 4, 2);
+    ctx.restore();
   }
 
   _drawWoodenPlatform(ctx, x, deckY, width, thickness, postXs, isLeft) {
@@ -1778,19 +1820,27 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.save();
     ctx.font = '600 10px ui-monospace, Menlo, Consolas, monospace';
 
-    // One-way platform colliders
+    // Solid vs one-way platform colliders
     for (const c of world.colliders) {
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
-      ctx.lineWidth = 1.5;
+      if (c.oneWay) {
+        ctx.strokeStyle = "rgba(167, 139, 250, 0.85)";
+        ctx.fillStyle = "rgba(167, 139, 250, 0.14)";
+        ctx.setLineDash([5, 3]);
+      } else {
+        ctx.strokeStyle = "rgba(251, 146, 60, 0.92)";
+        ctx.fillStyle = "rgba(251, 146, 60, 0.16)";
+        ctx.setLineDash([]);
+      }
+      ctx.lineWidth = 1.6;
       ctx.fillRect(c.x, c.y, c.width, c.height);
       ctx.strokeRect(c.x, c.y, c.width, c.height);
     }
+    ctx.setLineDash([]);
 
     // Ladders
     for (const l of world.ladders) {
-      ctx.strokeStyle = "rgba(167, 139, 250, 0.85)";
-      ctx.fillStyle = "rgba(167, 139, 250, 0.12)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.8)";
+      ctx.fillStyle = "rgba(56, 189, 248, 0.1)";
       ctx.fillRect(l.x, l.y, l.width, l.height);
       ctx.strokeRect(l.x, l.y, l.width, l.height);
     }
@@ -1798,20 +1848,22 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     // Interactable radii
     ctx.setLineDash([4, 4]);
     for (const item of world.interactables) {
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.5)";
       ctx.beginPath();
       ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.setLineDash([]);
 
-    // Solid floor plane
+    // Solid outer walls, ceiling & stone floor boundaries
     ctx.strokeStyle = "#4ade80";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(world.bounds.left, world.bounds.bottom);
-    ctx.lineTo(world.bounds.right, world.bounds.bottom);
-    ctx.stroke();
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(
+      world.bounds.left,
+      world.bounds.top,
+      world.bounds.right - world.bounds.left,
+      world.bounds.bottom - world.bounds.top
+    );
     ctx.restore();
   }
 

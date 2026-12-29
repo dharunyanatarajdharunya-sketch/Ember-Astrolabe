@@ -20,6 +20,21 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     this.floorY = 602;
     this.time = 0;
 
+    // Level mode: 1 = Introductory Bellows Room, 2 = Challenging Deep Foundry
+    this.level = 1;
+
+    // Moving machinery platforms (active in Level 2)
+    this.movingPlatforms = [
+      { id: "lift_west", x: 424, y: 340, width: 88, height: 16, baseX: 424, baseY: 340, ampX: 0, ampY: 110, speed: 1.35, phase: 0 },
+      { id: "shuttle_east", x: 760, y: 270, width: 92, height: 16, baseX: 780, baseY: 270, ampX: 68, ampY: 0, speed: 1.55, phase: 1.2 },
+    ];
+
+    // Dangerous environment areas (active in Level 2)
+    this.hazards = [
+      { id: "charcoal_pit", x: 112, y: 598, width: 152, height: 22, label: "Glowing Charcoal" },
+      { id: "molten_slag", x: 912, y: 598, width: 148, height: 22, label: "Molten Slag" },
+    ];
+
     // Seeded PRNG so the workshop masonry and wood grain remain consistent across frames
     this._seed = 13379;
 
@@ -396,32 +411,62 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     return this.astrolabe.hitTestRing(x, y) !== null;
   }
 
+  setLevel(level) {
+    this.level = level === 2 ? 2 : 1;
+    this.astrolabe.level1SafeMode = this.level === 1;
+    if (this.level === 2) {
+      this.stokeBoost = 0.8;
+    }
+  }
+
   /**
-   * Return world boundaries, one-way platform colliders, ladders & interactable props.
+   * Return world boundaries, solid/one-way platform colliders, ladders & interactable props.
    */
   getWorldData() {
+    const colliders = [
+      // --- LEFT WOODEN MEZZANINE (solid slabs + ladder hatch at x:56..104) ---
+      { id: "left_platform_end", x: 0, y: 365, width: 56, height: 22, oneWay: false },
+      { id: "left_ladder_hatch", x: 56, y: 365, width: 48, height: 22, oneWay: true },
+      { id: "left_platform_main", x: 104, y: 365, width: 284, height: 22, oneWay: false },
+
+      // --- RIGHT WOODEN MEZZANINE (solid slabs + ladder hatch at x:1182..1232) ---
+      { id: "right_platform_main", x: 886, y: 342, width: 296, height: 22, oneWay: false },
+      { id: "right_ladder_hatch", x: 1182, y: 342, width: 50, height: 22, oneWay: true },
+      { id: "right_platform_end", x: 1232, y: 342, width: 48, height: 22, oneWay: false },
+
+      // --- SOLID MID-LEVEL STEPPING PLATFORMS (open sky jump path to both mezzanines) ---
+      { id: "left_step_platform", x: 356, y: 492, width: 108, height: 18, oneWay: false },
+      { id: "right_step_platform", x: 758, y: 482, width: 116, height: 18, oneWay: false },
+
+      // --- SOLID WORKSHOP PROPS (cannot walk or pass through) ---
+      { id: "left_crate", x: 152, y: 321, width: 48, height: 44, oneWay: false },
+      { id: "right_crate", x: 1020, y: 294, width: 54, height: 48, oneWay: false },
+      { id: "anvil_solid", x: 584, y: 552, width: 108, height: 66, oneWay: false },
+    ];
+
+    if (this.level === 2) {
+      // Additional high-altitude foundry catwalks & moving machinery platforms
+      colliders.push(
+        { id: "high_catwalk_west", x: 220, y: 215, width: 150, height: 16, oneWay: false },
+        { id: "high_catwalk_east", x: 910, y: 210, width: 150, height: 16, oneWay: false },
+        { id: "crown_bridge", x: 540, y: 128, width: 200, height: 14, oneWay: true }
+      );
+      for (const mp of this.movingPlatforms) {
+        colliders.push({
+          id: mp.id,
+          x: mp.x,
+          y: mp.y,
+          width: mp.width,
+          height: mp.height,
+          oneWay: true,
+        });
+      }
+    }
+
     return {
       bounds: { left: 26, right: 1254, top: 24, bottom: 618 },
-      colliders: [
-        // --- LEFT WOODEN MEZZANINE (solid slabs + ladder hatch at x:56..104) ---
-        { id: "left_platform_end", x: 0, y: 365, width: 56, height: 22, oneWay: false },
-        { id: "left_ladder_hatch", x: 56, y: 365, width: 48, height: 22, oneWay: true },
-        { id: "left_platform_main", x: 104, y: 365, width: 284, height: 22, oneWay: false },
-
-        // --- RIGHT WOODEN MEZZANINE (solid slabs + ladder hatch at x:1182..1232) ---
-        { id: "right_platform_main", x: 886, y: 342, width: 296, height: 22, oneWay: false },
-        { id: "right_ladder_hatch", x: 1182, y: 342, width: 50, height: 22, oneWay: true },
-        { id: "right_platform_end", x: 1232, y: 342, width: 48, height: 22, oneWay: false },
-
-        // --- SOLID MID-LEVEL STEPPING PLATFORMS (open sky jump path to both mezzanines) ---
-        { id: "left_step_platform", x: 356, y: 492, width: 108, height: 18, oneWay: false },
-        { id: "right_step_platform", x: 758, y: 482, width: 116, height: 18, oneWay: false },
-
-        // --- SOLID WORKSHOP PROPS (cannot walk or pass through) ---
-        { id: "left_crate", x: 152, y: 321, width: 48, height: 44, oneWay: false },
-        { id: "right_crate", x: 1020, y: 294, width: 54, height: 48, oneWay: false },
-        { id: "anvil_solid", x: 584, y: 552, width: 108, height: 66, oneWay: false },
-      ],
+      colliders,
+      hazards: this.level === 2 ? this.hazards : [],
       ladders: [
         { id: "left_ladder", x: 64, y: 365, width: 32, height: 253 },
         { id: "right_ladder", x: 1190, y: 342, width: 34, height: 276 },
@@ -685,6 +730,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _drawWeaponRack(ctx, x, y) {
     ctx.save();
     // Wooden frame
@@ -731,6 +833,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       }
     }
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _drawStaticFurnaceShells(ctx) {
@@ -996,6 +1155,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderStaticPlatforms(ctx) {
     // Left wooden mezzanine platform (x: 0..388, deckY: 365)
     this._drawWoodenPlatform(ctx, 0, 365, 388, 22, [46, 212, 358], true);
@@ -1051,6 +1267,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.fillStyle = "rgba(255, 206, 134, 0.24)";
     ctx.fillRect(x + 2, y, w - 4, 2);
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _drawWoodenPlatform(ctx, x, deckY, width, thickness, postXs, isLeft) {
@@ -1179,6 +1452,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _drawSlantedLadder(ctx, xBottom, yBottom, xTop, yTop, width) {
     ctx.save();
     // Two timber side rails
@@ -1212,6 +1542,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _drawVerticalLadder(ctx, x, yTop, yBottom, width) {
     ctx.save();
     ctx.fillStyle = "#26232a";
@@ -1223,6 +1610,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.fillRect(x, ry, width + 5, 4);
     }
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _drawWoodenBarrel(ctx, cx, baseY, width, height) {
@@ -1253,6 +1697,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _drawWoodenCrate(ctx, x, baseY, w, h) {
     const y = baseY - h;
     ctx.save();
@@ -1276,6 +1777,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _drawCoalBasket(ctx, cx, baseY) {
     ctx.save();
     ctx.fillStyle = "#171416";
@@ -1296,6 +1854,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _drawBlueprintTable(ctx, x, baseY) {
     ctx.save();
     // Legs
@@ -1313,6 +1928,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.arc(x + 54, baseY - 41.5, 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderStaticFloor(ctx) {
@@ -1404,6 +2076,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _drawRivets(ctx, x1, y1, x2, y2, count, radius) {
     ctx.save();
     for (let i = 0; i < count; i++) {
@@ -1420,6 +2149,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -1446,6 +2232,14 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
 
     // Update Central Cinder-Health Astrolabe rings & vitality
     this.astrolabe.update(dt);
+
+    // Update Level 2 moving machinery platforms
+    if (this.level === 2) {
+      for (const mp of this.movingPlatforms) {
+        mp.x = mp.baseX + Math.sin(this.time * mp.speed + mp.phase) * mp.ampX;
+        mp.y = mp.baseY + Math.cos(this.time * mp.speed + mp.phase) * mp.ampY;
+      }
+    }
 
     if (this.moveMarker.active) {
       this.moveMarker.timer -= dt;
@@ -1597,8 +2391,12 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       this._renderMoveMarker(ctx);
     }
 
-    // 9c. Clear introductory path guide markers leading from spawn -> step platform -> mezzanine -> Astrolabe
-    this._renderIntroPathGuides(ctx, heatLevel);
+    // 9c. Clear introductory path guide markers (Level 1) or Level 2 Deep Foundry platforms & hazards
+    if (this.level === 1) {
+      this._renderIntroPathGuides(ctx, heatLevel);
+    } else {
+      this._renderLevel2MachineryAndHazards(ctx, heatLevel);
+    }
 
     // 10. Hero foreground quenching trough & master anvil with red-hot blade
     this._renderQuenchingTrough(ctx, heatLevel);
@@ -1642,6 +2440,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderMoveMarker(ctx) {
     const t = Math.max(0, Math.min(1, this.moveMarker.timer / 0.9));
     const r = 10 + (1 - t) * 14;
@@ -1652,6 +2507,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.ellipse(this.moveMarker.x, this.moveMarker.y - 2, r, r * 0.32, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderIntroPathGuides(ctx, heatLevel) {
@@ -1684,6 +2596,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderInteractPrompt(ctx, item) {
     const bob = Math.sin(this.time * 4.5) * 4;
     const px = item.x;
@@ -1708,6 +2677,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.textBaseline = "middle";
     ctx.fillText(text, px, py + 0.5);
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderDebugGeometry(ctx) {
@@ -1760,6 +2786,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       world.bounds.bottom - world.bounds.top
     );
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderFurnaceFires(ctx, heatLevel) {
@@ -1829,6 +2912,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.lineTo(649, 393);
     ctx.stroke();
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _drawHearthFire(ctx, cx, baseY, halfW, height, heatLevel, withGrate) {
@@ -1910,6 +3050,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderCruciblePour(ctx, heatLevel) {
     // Glowing molten metal inside crucible lip and thin glowing trickle into mold
     ctx.save();
@@ -1933,6 +3130,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.ellipse(334, 581, 20, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderBrassMachinery(ctx) {
@@ -1996,6 +3250,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _drawBrassGear(ctx, cx, cy, radius, teeth, spokes, angle, style) {
@@ -2077,6 +3388,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _drawPressureGauge(ctx, cx, cy, r) {
     ctx.save();
     // Brass bezel
@@ -2127,6 +3495,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _drawMechanicalBellows(ctx, nozzleX, nozzleY) {
@@ -2187,6 +3612,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderHangingGantry(ctx, heatLevel) {
     // Gently swaying overhead chain holding a glowing crucible cage near the main forge
     const anchorX = 528;
@@ -2223,6 +3705,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.strokeRect(-6, 0, 12, 22);
 
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderHangingLantern(ctx, anchorX, anchorY, len, heatLevel, phase) {
@@ -2281,6 +3820,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.fill();
 
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderFloorGlowAndCoal(ctx, heatLevel) {
@@ -2376,6 +3972,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.stroke();
 
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderHeroAnvilAndBlade(ctx, heatLevel) {
@@ -2489,6 +4142,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderSmoke(ctx) {
     ctx.save();
     for (const p of this.smoke) {
@@ -2500,6 +4210,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderSteam(ctx) {
@@ -2516,6 +4283,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderMoonlightRays(ctx) {
@@ -2553,6 +4377,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderDustMotes(ctx) {
     ctx.save();
     for (const m of this.motes) {
@@ -2563,6 +4444,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderEmbers(ctx) {
@@ -2596,6 +4534,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderSparks(ctx) {
     if (this.sparks.length === 0) return;
     ctx.save();
@@ -2613,6 +4608,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 
   _renderAtmosphericLighting(ctx, heatLevel) {
@@ -2669,6 +4721,63 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.restore();
   }
 
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+  }
+
   _renderForegroundFraming(ctx) {
     // Swaying silhouetted iron chains hanging from top corners for cinematic depth
     this._drawForegroundChain(ctx, 112, 0, 185, 0.2);
@@ -2703,5 +4812,62 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  _renderLevel2MachineryAndHazards(ctx, heatLevel) {
+    // 1. High-altitude catwalks & crown bridge
+    this._drawStepPlatform(ctx, 220, 215, 150, 16);
+    this._drawStepPlatform(ctx, 910, 210, 150, 16);
+    this._drawStepPlatform(ctx, 540, 128, 200, 14);
+
+    // 2. Moving brass & iron counterweight lift + horizontal shuttle
+    for (const mp of this.movingPlatforms) {
+      ctx.save();
+      // Guide rail
+      ctx.strokeStyle = "rgba(212, 166, 82, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mp.baseX + mp.width * 0.5 - mp.ampX, mp.baseY + mp.height * 0.5 - mp.ampY);
+      ctx.lineTo(mp.baseX + mp.width * 0.5 + mp.ampX, mp.baseY + mp.height * 0.5 + mp.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving brass platform
+      ctx.fillStyle = "#4a3214";
+      ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.strokeStyle = "#dfaf5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+      ctx.fillStyle = "#ffe8a3";
+      ctx.fillRect(mp.x + 2, mp.y + 1, mp.width - 4, 2);
+      ctx.restore();
+    }
+
+    // 3. Dangerous glowing charcoal pit & molten slag channel
+    for (const h of this.hazards) {
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + h.x * 0.05);
+      ctx.save();
+      const grad = ctx.createLinearGradient(h.x, h.y, h.x, h.y + h.height);
+      grad.addColorStop(0, `rgba(255, 184, 77, ${0.85 * pulse * heatLevel})`);
+      grad.addColorStop(0.5, "rgba(255, 72, 16, 0.92)");
+      grad.addColorStop(1, "rgba(92, 12, 6, 0.95)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(h.x, h.y, h.width, h.height);
+
+      // Glowing charcoal chunks
+      ctx.fillStyle = "#2b0d06";
+      for (let cx = h.x + 8; cx < h.x + h.width - 8; cx += 16) {
+        ctx.beginPath();
+        ctx.arc(cx, h.y + 10, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hazard border
+      ctx.strokeStyle = "#ff6614";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
   }
 };

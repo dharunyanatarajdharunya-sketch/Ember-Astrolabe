@@ -39,6 +39,7 @@
   const btnNewTarget = document.getElementById("btn-new-target");
 
   const btnStart = document.getElementById("btn-start");
+  const btnLevel = document.getElementById("btn-level");
   const btnMute = document.getElementById("btn-mute");
   const btnDebug = document.getElementById("btn-debug");
   const btnRestart = document.getElementById("btn-restart");
@@ -190,9 +191,18 @@
               if (btnMute) {
                 btnMute.textContent = p.muted ? "Sound: OFF" : "Sound: ON";
               }
+              if (btnLevel) {
+                btnLevel.textContent = p.level === 2 ? "Level 2: Foundry" : "Level 1: Intro";
+                btnLevel.classList.toggle("active", p.level === 2);
+              }
             };
 
             btnStart.addEventListener("click", () => game.start());
+            btnLevel.addEventListener("click", () => {
+              const lvl = game.toggleLevel();
+              btnLevel.textContent = lvl === 2 ? "Level 2: Foundry" : "Level 1: Intro";
+              btnLevel.classList.toggle("active", lvl === 2);
+            });
             btnMute.addEventListener("click", () => {
               const muted = game.toggleMute();
               btnMute.textContent = muted ? "Sound: OFF" : "Sound: ON";

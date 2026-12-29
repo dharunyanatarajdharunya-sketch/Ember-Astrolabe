@@ -89,6 +89,7 @@ window.GameApp.Game = class Game {
 
     // Level 1 Introductory Puzzle Guide (0: Movement, 1: Ring Alignment, 2: Star Triangulation, 3: Complete)
     this.introStep = 0;
+    this.hazardCooldown = 0;
     this.introSteps = [
       "Step 1/3 — Movement: Use A/D (or click) to walk & W/Space to jump onto the right platform.",
       "Step 2/3 — Ring Alignment: Rotate Outer (1/2 or drag) & Inner (3/4 or drag) until both lamps glow green.",
@@ -639,6 +640,23 @@ window.GameApp.Game = class Game {
     this.workshop.stoke(638, 548);
   }
 
+  setLevel(level) {
+    this.workshop.setLevel(level);
+    this.worldData = this.workshop.getWorldData();
+    this.restart();
+    this._showToast(
+      level === 2 ? "Level 2: Deep Foundry (Hazards Active!)" : "Level 1: Introductory Bellows Room",
+      this.player.x,
+      this.player.y - 84
+    );
+  }
+
+  toggleLevel() {
+    const next = this.workshop.level === 1 ? 2 : 1;
+    this.setLevel(next);
+    return next;
+  }
+
   toggleDebug() {
     this.showDebug = !this.showDebug;
     this._emitTelemetry();
@@ -701,6 +719,7 @@ window.GameApp.Game = class Game {
       isGrounded: this.player.isGrounded,
       showDebug: this.showDebug,
       muted: this.sound.muted,
+      level: this.workshop.level,
       gravityDir: this.player.gravityDir,
       gravityName: this.gravityNames[this.player.gravityDir],
       actionsUntilShift: 5 - (this.validActionCount % 5),
@@ -772,10 +791,29 @@ window.GameApp.Game = class Game {
     if (this.buttonJumpTimer > 0) {
       this.buttonJumpTimer = Math.max(0, this.buttonJumpTimer - dt);
     }
+    if (this.hazardCooldown > 0) {
+      this.hazardCooldown = Math.max(0, this.hazardCooldown - dt);
+    }
 
+    this.worldData = this.workshop.getWorldData();
     const idleInput = { left: false, right: false, up: false, down: false, jumpHeld: false };
     const effective = this.state === "playing" ? this._buildEffectiveInput() : idleInput;
     this.player.update(dt, effective, this.worldData);
+
+    // Check Level 2 dangerous environment hazards (glowing charcoal pit & molten slag)
+    if (this.state === "playing" && this.hazardCooldown <= 0 && this.worldData.hazards) {
+      for (const h of this.worldData.hazards) {
+        if (this.player.collidesWith(h)) {
+          this.hazardCooldown = 0.85;
+          this.player.vy = -380;
+          this.workshop.astrolabe.addHealth(-12);
+          this.workshop.screenShake = Math.min(6, this.workshop.screenShake + 4);
+          this.sound.playIncorrectAlignment();
+          this._showToast(`Burned by ${h.label}! -12 Cinder`, this.player.x, this.player.y - 72);
+          break;
+        }
+      }
+    }
 
     this.activeInteractable = this.state === "playing" ? this._findNearestInteractable() : null;
 

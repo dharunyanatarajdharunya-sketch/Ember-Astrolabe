@@ -79,8 +79,10 @@ window.GameApp.Game = class Game {
     this.activeInteractable = null;
     this.pendingInteractTarget = null;
     this.validActionCount = 0;
+    this.hazardCooldown = 0;
     this.introStep = 0;
     this.dawnTimeRemaining = this.dawnDuration;
+    this.workshop.astrolabe.level1SafeMode = this.workshop.level === 1;
     this.toast = { text: "", x: 0, y: 0, timer: 0, duration: 1.6 };
     this.showDebug = false;
 
@@ -276,6 +278,7 @@ window.GameApp.Game = class Game {
           if (!e.repeat && !this._isOverLadder()) {
             this.player.requestJump(false);
             this.input.jumpHeld = true;
+            this.sound.playJump();
             this.recordValidAction();
           }
           break;
@@ -287,6 +290,7 @@ window.GameApp.Game = class Game {
           this.input.jumpHeld = true;
           if (!e.repeat) {
             this.player.requestJump(this.input.down);
+            this.sound.playJump();
             this.recordValidAction();
           }
           break;
@@ -642,8 +646,10 @@ window.GameApp.Game = class Game {
     this.activeInteractable = null;
     this.pendingInteractTarget = null;
     this.validActionCount = 0;
+    this.hazardCooldown = 0;
     this.introStep = 0;
     this.dawnTimeRemaining = this.dawnDuration;
+    this.workshop.astrolabe.level1SafeMode = this.workshop.level === 1;
     this.lastTimestamp = performance.now();
     this.accumulator = 0;
     this._showToast("Workshop Restarted", this.spawnX, this.spawnY - 96);

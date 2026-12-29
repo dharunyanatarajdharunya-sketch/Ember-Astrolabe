@@ -1,7 +1,7 @@
 /**
  * Application Bootstrap
  *
- * Connects the responsive canvas, loading screen, HUD controls, and game loop.
+ * Connects the responsive canvas, loading screen, HUD controls, and workshop loop.
  */
 (function bootstrap() {
   const { CONFIG, CanvasManager, Loader, Game } = window.GameApp;
@@ -13,6 +13,7 @@
   const titleOverlayEl = document.getElementById("title-overlay");
   const pauseOverlayEl = document.getElementById("pause-overlay");
   const btnStart = document.getElementById("btn-start");
+  const btnStoke = document.getElementById("btn-stoke");
   const btnPause = document.getElementById("btn-pause");
   const btnResume = document.getElementById("btn-resume");
 
@@ -38,6 +39,9 @@
       btnPause.textContent = state === "paused" ? "Resume" : "Pause";
       btnPause.classList.toggle("hidden", state === "ready");
     }
+    if (btnStoke) {
+      btnStoke.classList.toggle("hidden", state !== "playing");
+    }
   };
 
   async function init() {
@@ -45,7 +49,7 @@
       await loader.load([
         {
           label: "Configuring HTML5 Canvas...",
-          delayMs: 280,
+          delayMs: 240,
           run: () => {
             canvasManager = new CanvasManager("game-canvas", CONFIG);
             canvasManager.onResize(updateResolutionHud);
@@ -53,11 +57,11 @@
           },
         },
         {
-          label: "Setting up responsive viewport...",
-          delayMs: 280,
+          label: "Carving stonework & wooden platforms...",
+          delayMs: 260,
         },
         {
-          label: "Initializing game loop...",
+          label: "Assembling furnaces & brass clockwork...",
           delayMs: 320,
           run: () => {
             game = new Game(canvasManager, CONFIG);
@@ -67,12 +71,13 @@
             };
 
             btnStart.addEventListener("click", () => game.start());
+            btnStoke.addEventListener("click", () => game.stokeForge());
             btnPause.addEventListener("click", () => game.togglePause());
             btnResume.addEventListener("click", () => game.resume());
           },
         },
         {
-          label: "Preparing scene...",
+          label: "Kindling embers & atmospheric lighting...",
           delayMs: 260,
           run: () => {
             game.boot();
@@ -83,7 +88,7 @@
       await loader.hide();
       syncUiToState(game.state);
     } catch (error) {
-      console.error("Game initialization failed:", error);
+      console.error("Workshop initialization failed:", error);
       loader.setProgress(0, `Error: ${error.message}`);
     }
   }

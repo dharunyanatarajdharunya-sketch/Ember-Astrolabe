@@ -1597,6 +1597,9 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       this._renderMoveMarker(ctx);
     }
 
+    // 9c. Clear introductory path guide markers leading from spawn -> step platform -> mezzanine -> Astrolabe
+    this._renderIntroPathGuides(ctx, heatLevel);
+
     // 10. Hero foreground quenching trough & master anvil with red-hot blade
     this._renderQuenchingTrough(ctx, heatLevel);
     this._renderHeroAnvilAndBlade(ctx, heatLevel);
@@ -1648,6 +1651,36 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     ctx.beginPath();
     ctx.ellipse(this.moveMarker.x, this.moveMarker.y - 2, r, r * 0.32, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  _renderIntroPathGuides(ctx, heatLevel) {
+    // Subtle glowing brass/ember chevrons showing the clear jump/climb path to the Astrolabe puzzle
+    const waypoints = [
+      { x: 695, y: 575, angle: -0.55 }, // Floor -> Right Step Platform
+      { x: 816, y: 452, angle: -0.62 }, // Right Step Platform -> Right Mezzanine
+      { x: 912, y: 318, angle: -0.15 }, // Right Mezzanine -> Calibration Lectern / Astrolabe
+    ];
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < waypoints.length; i++) {
+      const wp = waypoints[i];
+      const pulse = 0.28 + 0.22 * Math.sin(this.time * 3.2 - i * 0.9);
+      ctx.save();
+      ctx.translate(wp.x, wp.y);
+      ctx.rotate(wp.angle);
+      ctx.strokeStyle = `rgba(255, 204, 112, ${pulse * Math.min(1.2, heatLevel)})`;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(-7, -6);
+      ctx.lineTo(3, 0);
+      ctx.lineTo(-7, 6);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
   }
 

@@ -13,6 +13,7 @@
   const hudGravityEl = document.getElementById("hud-gravity");
   const hudAstrolabeEl = document.getElementById("hud-astrolabe");
   const hudControlsEl = document.getElementById("hud-controls");
+  const introBannerEl = document.getElementById("intro-banner");
   const astrolabePanelEl = document.getElementById("astrolabe-panel");
   const titleOverlayEl = document.getElementById("title-overlay");
   const pauseOverlayEl = document.getElementById("pause-overlay");
@@ -63,6 +64,9 @@
 
     if (hudControlsEl) {
       hudControlsEl.classList.toggle("hidden", state !== "playing");
+    }
+    if (introBannerEl) {
+      introBannerEl.classList.toggle("hidden", state !== "playing");
     }
     if (astrolabePanelEl) {
       astrolabePanelEl.classList.toggle("hidden", state !== "playing");
@@ -174,6 +178,10 @@
               }
               if (hudGravityEl && p.gravityName) {
                 hudGravityEl.textContent = `Gravity: ${p.gravityName} • ${p.actionsUntilShift} left`;
+              }
+              if (introBannerEl && p.introText) {
+                introBannerEl.textContent = p.introText;
+                introBannerEl.classList.toggle("complete", p.introStep >= 3);
               }
               updateAstrolabeHud(p.astrolabe);
               if (btnDebug) {

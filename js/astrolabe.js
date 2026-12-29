@@ -27,6 +27,7 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     this.health = 72;
     this.maxHealth = 100;
     this.resonances = 0;
+    this.level1SafeMode = true; // Level 1: no dying charcoal drafts draining Cinder Health
 
     // Star Bearing Puzzle definitions
     this.starBearings = [
@@ -344,8 +345,8 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     } else if (count === 1) {
       // One ring aligned stabilizes and warms gently
       this.health = Math.min(this.maxHealth, this.health + 0.8 * dt);
-    } else {
-      // Unaligned drift slowly dims cinder health (never harshly punishing)
+    } else if (!this.level1SafeMode) {
+      // Dying charcoal drafts only drain Cinder Health after Level 1
       this.health = Math.max(12, this.health - 1.15 * dt);
     }
   }

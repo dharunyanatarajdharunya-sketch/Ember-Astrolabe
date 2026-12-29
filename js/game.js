@@ -78,12 +78,23 @@ window.GameApp.Game = class Game {
     // Active nearby interactable & floating status feedback toast
     this.activeInteractable = null;
     this.pendingInteractTarget = null;
+    this.validActionCount = 0;
+    this.introStep = 0;
     this.toast = { text: "", x: 0, y: 0, timer: 0, duration: 1.6 };
     this.showDebug = false;
 
     // Special Gravity Mechanic: rotates 90° clockwise after every 5th valid player action
     this.validActionCount = 0;
     this.gravityNames = ["DOWN (0°)", "LEFT (90°)", "UP (180°)", "RIGHT (270°)"];
+
+    // Level 1 Introductory Puzzle Guide (0: Movement, 1: Ring Alignment, 2: Star Triangulation, 3: Complete)
+    this.introStep = 0;
+    this.introSteps = [
+      "Step 1/3 — Movement: Use A/D (or click) to walk & W/Space to jump onto the right platform.",
+      "Step 2/3 — Ring Alignment: Rotate Outer (1/2 or drag) & Inner (3/4 or drag) until both lamps glow green.",
+      "Step 3/3 — Star Triangulation: Press V (or click the Cinder Core / Verify) to triangulate the star bearing!",
+      "Level 1 Complete! Keep aligning star bearings or press R to replay.",
+    ];
 
     // Optional UI callback listeners
     this.onStateChange = null;
@@ -485,6 +496,9 @@ window.GameApp.Game = class Game {
     if (this.state !== "playing") return;
     const result = this.workshop.astrolabe.verifyAlignment();
     if (result.correct) {
+      if (this.introStep === 2) {
+        this.introStep = 3;
+      }
       if (result.triangulated) {
         this.sound.playTriangulationSuccess();
         this.workshop.stoke(this.workshop.astrolabe.x, this.workshop.astrolabe.y);
@@ -612,6 +626,8 @@ window.GameApp.Game = class Game {
     this.workshop.stoke(this.spawnX, this.spawnY - 40);
     this.activeInteractable = null;
     this.pendingInteractTarget = null;
+    this.validActionCount = 0;
+    this.introStep = 0;
     this.lastTimestamp = performance.now();
     this.accumulator = 0;
     this._showToast("Workshop Restarted", this.spawnX, this.spawnY - 96);
@@ -688,6 +704,8 @@ window.GameApp.Game = class Game {
       gravityDir: this.player.gravityDir,
       gravityName: this.gravityNames[this.player.gravityDir],
       actionsUntilShift: 5 - (this.validActionCount % 5),
+      introStep: this.introStep,
+      introText: this.introSteps[this.introStep],
       astrolabe: this.workshop.astrolabe.getTelemetry(),
     });
   }
@@ -760,6 +778,17 @@ window.GameApp.Game = class Game {
     this.player.update(dt, effective, this.worldData);
 
     this.activeInteractable = this.state === "playing" ? this._findNearestInteractable() : null;
+
+    // Advance Level 1 Introductory Puzzle tutorial steps
+    if (this.state === "playing") {
+      if (this.introStep === 0 && (this.player.y <= 495 || this.player.x >= 740)) {
+        this.introStep = 1;
+        this._showToast("Step 1 Complete! Now align both rings", this.player.x, this.player.y - 70);
+      } else if (this.introStep === 1 && this.workshop.astrolabe.isBothAligned()) {
+        this.introStep = 2;
+        this._showToast("Rings Aligned! Press V to Triangulate", this.workshop.astrolabe.x, this.workshop.astrolabe.y - 134);
+      }
+    }
 
     if (this.toast.timer > 0) {
       this.toast.timer = Math.max(0, this.toast.timer - dt);

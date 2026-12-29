@@ -218,6 +218,33 @@ body {
   box-shadow: 0 0 18px rgba(34, 197, 94, 0.35);
 }
 
+.intro-banner {
+  position: fixed;
+  top: max(50px, calc(env(safe-area-inset-top) + 38px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 175, 92, 0.52);
+  background: rgba(16, 11, 10, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffe8b8;
+  text-align: center;
+  z-index: 21;
+  pointer-events: none;
+  max-width: min(92vw, 620px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.25s ease;
+}
+
+.intro-banner.complete {
+  border-color: rgba(74, 222, 128, 0.72);
+  color: #bbf7d0;
+}
+
 /* Central Cinder-Health Astrolabe Control Panel */
 .astrolabe-panel {
   position: fixed;

@@ -10,6 +10,7 @@
   const hudEl = document.getElementById("hud");
   const hudFpsEl = document.getElementById("hud-fps");
   const hudPlayerEl = document.getElementById("hud-player");
+  const hudGravityEl = document.getElementById("hud-gravity");
   const hudAstrolabeEl = document.getElementById("hud-astrolabe");
   const hudControlsEl = document.getElementById("hud-controls");
   const astrolabePanelEl = document.getElementById("astrolabe-panel");
@@ -78,6 +79,9 @@
     }
     if (hudPlayerEl) {
       hudPlayerEl.classList.toggle("hidden", state === "ready");
+    }
+    if (hudGravityEl) {
+      hudGravityEl.classList.toggle("hidden", state === "ready");
     }
     if (hudAstrolabeEl) {
       hudAstrolabeEl.classList.toggle("hidden", state === "ready");
@@ -167,6 +171,9 @@
             game.onPlayerUpdate = (p) => {
               if (hudPlayerEl) {
                 hudPlayerEl.textContent = `${p.animation.toUpperCase()} • ${p.x},${p.y} • ${p.speed}px/s`;
+              }
+              if (hudGravityEl && p.gravityName) {
+                hudGravityEl.textContent = `Gravity: ${p.gravityName} • ${p.actionsUntilShift} left`;
               }
               updateAstrolabeHud(p.astrolabe);
               if (btnDebug) {

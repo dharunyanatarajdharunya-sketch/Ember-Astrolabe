@@ -36,6 +36,10 @@ window.GameApp.Player = class Player {
     this.maxFallSpeed = 880;
     this.maxSubStepPx = 6; // Anti-tunneling sub-step threshold
 
+    // Gravity orientation: 0 = Down, 1 = Left (90° CW), 2 = Up (180°), 3 = Right (270°)
+    this.gravityDir = 0;
+    this.visualAngle = 0;
+
     // Collision box properties (relative to foot-center anchor x, y)
     this.width = 34;
     this.height = 68;
@@ -90,22 +94,68 @@ window.GameApp.Player = class Player {
   }
 
   /**
-   * Return the player's current world-space AABB collision rectangle.
+   * Rotate gravity 90 degrees clockwise (Down -> Left -> Up -> Right -> Down).
+   */
+  setGravityDir(dir) {
+    this.gravityDir = ((dir % 4) + 4) % 4;
+    this.isGrounded = false;
+    this.isOnPlatform = false;
+    this.isOnOneWay = false;
+    this.isOnLadder = false;
+  }
+
+  getGravityVectors() {
+    switch (this.gravityDir) {
+      case 1: return { gx: -1, gy: 0, rx: 0, ry: 1 };  // Left wall
+      case 2: return { gx: 0, gy: -1, rx: -1, ry: 0 }; // Ceiling
+      case 3: return { gx: 1, gy: 0, rx: 0, ry: -1 };  // Right wall
+      default: return { gx: 0, gy: 1, rx: 1, ry: 0 };  // Floor (0)
+    }
+  }
+
+  /**
+   * Return the player's current world-space AABB collision rectangle (adapts to gravityDir).
    */
   getBounds() {
-    const left = this.x + this.collider.offsetX;
-    const top = this.y + this.collider.offsetY;
+    if (this.gravityDir === 0) {
+      const left = this.x - this.width * 0.5;
+      const top = this.y - this.height;
+      return {
+        x: left, y: top, left, top,
+        right: left + this.width, bottom: this.y,
+        width: this.width, height: this.height,
+        centerX: this.x, centerY: top + this.height * 0.5,
+      };
+    }
+    if (this.gravityDir === 2) {
+      const left = this.x - this.width * 0.5;
+      const top = this.y;
+      return {
+        x: left, y: top, left, top,
+        right: left + this.width, bottom: top + this.height,
+        width: this.width, height: this.height,
+        centerX: this.x, centerY: top + this.height * 0.5,
+      };
+    }
+    if (this.gravityDir === 1) {
+      // Feet on left, head on right
+      const left = this.x;
+      const top = this.y - this.width * 0.5;
+      return {
+        x: left, y: top, left, top,
+        right: left + this.height, bottom: top + this.width,
+        width: this.height, height: this.width,
+        centerX: left + this.height * 0.5, centerY: this.y,
+      };
+    }
+    // gravityDir === 3: Feet on right, head on left
+    const left = this.x - this.height;
+    const top = this.y - this.width * 0.5;
     return {
-      x: left,
-      y: top,
-      left,
-      top,
-      right: left + this.collider.width,
-      bottom: top + this.collider.height,
-      width: this.collider.width,
-      height: this.collider.height,
-      centerX: this.x,
-      centerY: top + this.collider.height * 0.5,
+      x: left, y: top, left, top,
+      right: this.x, bottom: top + this.width,
+      width: this.height, height: this.width,
+      centerX: left + this.height * 0.5, centerY: this.y,
     };
   }
 
@@ -171,6 +221,8 @@ window.GameApp.Player = class Player {
     this.y = y;
     this.vx = 0;
     this.vy = 0;
+    this.gravityDir = 0;
+    this.visualAngle = 0;
     this.isGrounded = false;
     this.isOnPlatform = false;
     this.isOnLadder = false;
@@ -205,13 +257,20 @@ window.GameApp.Player = class Player {
       this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
     }
 
-    // Horizontal directional input (-1, 0, 1)
+    // Smoothly rotate visual sprite toward current gravity orientation
+    const targetVisualAngle = this.gravityDir * (Math.PI * 0.5);
+    let angleDiff = ((targetVisualAngle - this.visualAngle + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    this.visualAngle += angleDiff * Math.min(1, dt * 14);
+
+    // Local gravity & tangent movement basis
+    const { gx, gy, rx, ry } = this.getGravityVectors();
+
+    // Horizontal/tangent directional input (-1, 0, 1)
     let moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     if (this.isInteracting && this.isGrounded) {
-      // Plant feet briefly during the hammer swing for satisfying weight
       moveDir = 0;
     }
-
     if (moveDir !== 0) {
       this.facing = moveDir;
     }
@@ -222,13 +281,12 @@ window.GameApp.Player = class Player {
     } else {
       this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
     }
-
     if (this.jumpBufferTimer > 0) {
       this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
     }
 
-    // Ladder detection
-    const ladders = world.ladders || [];
+    // Ladder detection (only active in normal downward gravity)
+    const ladders = this.gravityDir === 0 ? (world.ladders || []) : [];
     const activeLadder = this._findOverlappingLadder(ladders);
     const climbDir = (input.down ? 1 : 0) - (input.up ? 1 : 0);
 
@@ -237,11 +295,9 @@ window.GameApp.Player = class Player {
       const canClimbDown = climbDir > 0 && this.y < activeLadder.y + activeLadder.height - 2;
       if (canClimbUp || canClimbDown) {
         this.isOnLadder = true;
-        // Gently align to ladder center while climbing
         this.x += (activeLadder.x + activeLadder.width * 0.5 - this.x) * Math.min(1, dt * 10);
         this.vx = 0;
       } else if (this.isOnLadder && climbDir < 0 && this.y <= activeLadder.y + 4) {
-        // Step cleanly onto top platform deck with zero bobbing
         this.y = activeLadder.y;
         this.vy = 0;
         this.isOnLadder = false;
@@ -252,34 +308,34 @@ window.GameApp.Player = class Player {
       this.isOnLadder = false;
     }
 
-    // Horizontal acceleration & friction
+    // Project velocity onto local tangent (right) and normal (down) axes
+    let vTang = this.vx * rx + this.vy * ry;
+    let vNorm = this.vx * gx + this.vy * gy;
+
+    // Tangent acceleration & friction
     if (!this.isOnLadder) {
       const accel = this.isGrounded ? this.groundAccel : this.airAccel;
       const decel = this.isGrounded ? this.groundDecel : this.airDrag;
 
       if (moveDir !== 0) {
-        const targetVx = moveDir * this.moveSpeed;
-        const delta = targetVx - this.vx;
+        const targetV = moveDir * this.moveSpeed;
+        const delta = targetV - vTang;
         const maxStep = accel * dt;
         const dv = Math.abs(delta) <= maxStep ? delta : Math.sign(delta) * maxStep;
-        this.vx += dv;
-        this.ax = dt > 0 ? dv / dt : 0;
+        vTang += dv;
       } else {
         const maxStep = decel * dt;
-        if (Math.abs(this.vx) <= maxStep) {
-          this.ax = dt > 0 ? -this.vx / dt : 0;
-          this.vx = 0;
+        if (Math.abs(vTang) <= maxStep) {
+          vTang = 0;
         } else {
-          const dv = -Math.sign(this.vx) * maxStep;
-          this.vx += dv;
-          this.ax = dt > 0 ? dv / dt : 0;
+          vTang -= Math.sign(vTang) * maxStep;
         }
       }
     }
 
-    // Execute buffered jump (works with coyote time & off ladders)
+    // Execute buffered jump away from current gravity surface
     if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0 && !this.isInteracting) {
-      this.vy = -this.jumpSpeed;
+      vNorm = -this.jumpSpeed;
       this.isGrounded = false;
       this.isOnPlatform = false;
       this.isOnOneWay = false;
@@ -291,26 +347,28 @@ window.GameApp.Player = class Player {
       this._spawnDustBurst(this.x, this.y, 6);
     }
 
-    // Vertical velocity (ladder climbing vs gravity acceleration)
+    // Normal velocity (ladder climbing vs gravity acceleration)
     if (this.isOnLadder) {
-      this.vy = climbDir * this.climbSpeed;
+      vNorm = climbDir * this.climbSpeed;
       this.ay = 0;
       this.isGrounded = false;
       this.isOnPlatform = false;
       this.isOnOneWay = false;
     } else {
-      // Variable jump height: releasing jump early adds downward gravity for tighter hops
       let g = this.gravity;
-      if (!input.jumpHeld && this.vy < -180) {
+      if (!input.jumpHeld && vNorm < -180) {
         g += this.gravity * 1.45;
       }
       this.ay = g;
-      this.vy = Math.min(this.maxFallSpeed, this.vy + g * dt);
+      vNorm = Math.min(this.maxFallSpeed, vNorm + g * dt);
     }
 
+    // Reconstruct world-space velocity
+    this.vx = vTang * rx + vNorm * gx;
+    this.vy = vTang * ry + vNorm * gy;
+
     const wasGrounded = this.isGrounded;
-    const prevVy = this.vy;
-    const hadTopHitBefore = false;
+    const prevVNorm = vNorm;
 
     // Anti-tunneling sub-stepped movement & axis-separated solid AABB collision resolution
     const maxDisp = Math.max(Math.abs(this.vx * dt), Math.abs(this.vy * dt));
@@ -322,28 +380,20 @@ window.GameApp.Player = class Player {
     this.isOnOneWay = false;
 
     for (let s = 0; s < steps; s++) {
-      // 1. Horizontal step + solid wall/platform/prop resolution
       this.x += this.vx * subDt;
       this._resolveHorizontalCollisions(world);
 
-      // 2. Vertical step + floor/ceiling/solid platform/hatch resolution
-      const prevBottom = this.y;
+      const prevY = this.y;
       this.y += this.vy * subDt;
-      this._resolveVerticalCollisions(world, prevBottom);
+      this._resolveVerticalCollisions(world, prevY);
     }
 
-    // Final hard clamp against outer room walls, ceiling & floor (zero escape guarantee)
+    // Final hard clamp against outer room walls, ceiling & floor
     this._clampToWorldBounds(world);
 
-    // Ceiling / underside bonk squash feedback
-    if (!hadTopHitBefore && this.collisionFlags.top && prevVy < -140) {
-      this.scaleX = 1.12;
-      this.scaleY = 0.88;
-    }
-
     // Landing squash & ash puff feedback
-    if (!wasGrounded && this.isGrounded && prevVy > 180) {
-      const impact = Math.min(1, prevVy / 650);
+    if (!wasGrounded && this.isGrounded && prevVNorm > 180) {
+      const impact = Math.min(1, prevVNorm / 650);
       this.scaleX = 1 + 0.22 * impact;
       this.scaleY = 1 - 0.18 * impact;
       this._spawnDustBurst(this.x, this.y, Math.round(5 + impact * 6));
@@ -415,13 +465,21 @@ window.GameApp.Player = class Player {
 
     // Left / right world boundaries
     if (b.left < bounds.left) {
-      this.x = bounds.left - this.collider.offsetX;
+      this.x += bounds.left - b.left;
       this.vx = Math.max(0, this.vx);
       this.collisionFlags.left = true;
+      if (this.gravityDir === 1) {
+        this.isGrounded = true;
+        this.collisionFlags.bottom = true;
+      }
     } else if (b.right > bounds.right) {
-      this.x = bounds.right - (this.collider.offsetX + this.collider.width);
+      this.x -= b.right - bounds.right;
       this.vx = Math.min(0, this.vx);
       this.collisionFlags.right = true;
+      if (this.gravityDir === 3) {
+        this.isGrounded = true;
+        this.collisionFlags.bottom = true;
+      }
     }
 
     // Solid rectangular obstacles (non-oneWay colliders)
@@ -431,45 +489,52 @@ window.GameApp.Player = class Player {
       if (!this.collidesWith(c)) continue;
 
       if (this.vx > 0) {
-        this.x = c.x - (this.collider.offsetX + this.collider.width);
+        this.x -= this.getBounds().right - c.x;
         this.vx = 0;
         this.collisionFlags.right = true;
+        if (this.gravityDir === 3) this.isGrounded = true;
       } else if (this.vx < 0) {
-        this.x = c.x + c.width - this.collider.offsetX;
+        this.x += c.x + c.width - this.getBounds().left;
         this.vx = 0;
         this.collisionFlags.left = true;
+        if (this.gravityDir === 1) this.isGrounded = true;
       }
     }
   }
 
   _resolveVerticalCollisions(world, prevBottom) {
-    const bounds = world.bounds || { left: 22, right: 1258, top: 20, bottom: 618 };
+    const bounds = world.bounds || { left: 26, right: 1254, top: 24, bottom: 618 };
     const b = this.getBounds();
 
     // Solid floor plane
-    if (this.y >= bounds.bottom) {
-      this.y = bounds.bottom;
-      this.vy = 0;
-      this.isGrounded = true;
-      this.collisionFlags.bottom = true;
-      return;
+    if (b.bottom > bounds.bottom) {
+      this.y -= b.bottom - bounds.bottom;
+      this.vy = Math.min(0, this.vy);
+      if (this.gravityDir === 0) {
+        this.isGrounded = true;
+        this.collisionFlags.bottom = true;
+      }
     }
 
-    // Ceiling clamp
+    // Ceiling plane
     if (b.top < bounds.top) {
-      this.y = bounds.top - this.collider.offsetY;
+      this.y += bounds.top - b.top;
       this.vy = Math.max(0, this.vy);
       this.collisionFlags.top = true;
+      if (this.gravityDir === 2) {
+        this.isGrounded = true;
+        this.collisionFlags.bottom = true;
+      }
     }
 
     const colliders = world.colliders || [];
     for (const c of colliders) {
-      const horizOverlap = b.right > c.x + 2 && b.left < c.x + c.width - 2;
+      const curB = this.getBounds();
+      const horizOverlap = curB.right > c.x + 2 && curB.left < c.x + c.width - 2;
       if (!horizOverlap) continue;
 
       if (c.oneWay) {
-        if (this.dropThroughTimer > 0 || this.isOnLadder) continue;
-        // Land on top of ladder hatch only when descending
+        if (this.gravityDir !== 0 || this.dropThroughTimer > 0 || this.isOnLadder) continue;
         if (this.vy >= 0 && prevBottom <= c.y + 8 && this.y >= c.y) {
           this.y = c.y;
           this.vy = 0;
@@ -480,19 +545,22 @@ window.GameApp.Player = class Player {
         }
       } else {
         if (!this.collidesWith(c)) continue;
-        if (this.vy >= 0 && prevBottom <= c.y + 10) {
-          // Land firmly on top of solid platform / prop
-          this.y = c.y;
+        if (this.vy > 0) {
+          this.y -= curB.bottom - c.y;
           this.vy = 0;
-          this.isGrounded = true;
-          this.isOnPlatform = true;
-          this.isOnOneWay = false;
-          this.collisionFlags.bottom = true;
+          if (this.gravityDir === 0) {
+            this.isGrounded = true;
+            this.isOnPlatform = true;
+            this.collisionFlags.bottom = true;
+          }
         } else if (this.vy < 0) {
-          // Solid underside blocks jumping straight through platforms
-          this.y = c.y + c.height - this.collider.offsetY;
+          this.y += c.y + c.height - curB.top;
           this.vy = 0;
           this.collisionFlags.top = true;
+          if (this.gravityDir === 2) {
+            this.isGrounded = true;
+            this.isOnPlatform = true;
+          }
         }
       }
     }
@@ -503,24 +571,27 @@ window.GameApp.Player = class Player {
     const b = this.getBounds();
 
     if (b.left < bounds.left) {
-      this.x = bounds.left - this.collider.offsetX;
+      this.x += bounds.left - b.left;
       if (this.vx < 0) this.vx = 0;
       this.collisionFlags.left = true;
+      if (this.gravityDir === 1) this.isGrounded = true;
     } else if (b.right > bounds.right) {
-      this.x = bounds.right - (this.collider.offsetX + this.collider.width);
+      this.x -= b.right - bounds.right;
       if (this.vx > 0) this.vx = 0;
       this.collisionFlags.right = true;
+      if (this.gravityDir === 3) this.isGrounded = true;
     }
 
     if (b.top < bounds.top) {
-      this.y = bounds.top - this.collider.offsetY;
+      this.y += bounds.top - b.top;
       if (this.vy < 0) this.vy = 0;
       this.collisionFlags.top = true;
+      if (this.gravityDir === 2) this.isGrounded = true;
     }
-    if (this.y > bounds.bottom) {
-      this.y = bounds.bottom;
+    if (b.bottom > bounds.bottom) {
+      this.y -= b.bottom - bounds.bottom;
       if (this.vy > 0) this.vy = 0;
-      this.isGrounded = true;
+      if (this.gravityDir === 0) this.isGrounded = true;
       this.collisionFlags.bottom = true;
     }
   }
@@ -600,6 +671,7 @@ window.GameApp.Player = class Player {
 
     ctx.save();
     ctx.translate(this.x, this.y);
+    ctx.rotate(this.visualAngle);
     ctx.scale(this.facing * this.scaleX, this.scaleY);
 
     // Subtle body tilt and vertical bob

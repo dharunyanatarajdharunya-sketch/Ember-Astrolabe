@@ -81,6 +81,10 @@ window.GameApp.Game = class Game {
     this.toast = { text: "", x: 0, y: 0, timer: 0, duration: 1.6 };
     this.showDebug = false;
 
+    // Special Gravity Mechanic: rotates 90° clockwise after every 5th valid player action
+    this.validActionCount = 0;
+    this.gravityNames = ["DOWN (0°)", "LEFT (90°)", "UP (180°)", "RIGHT (270°)"];
+
     // Optional UI callback listeners
     this.onStateChange = null;
     this.onFpsUpdate = null;
@@ -253,6 +257,7 @@ window.GameApp.Game = class Game {
           if (!e.repeat && !this._isOverLadder()) {
             this.player.requestJump(false);
             this.input.jumpHeld = true;
+            this.recordValidAction();
           }
           break;
         case "KeyS":
@@ -263,6 +268,7 @@ window.GameApp.Game = class Game {
           this.input.jumpHeld = true;
           if (!e.repeat) {
             this.player.requestJump(this.input.down);
+            this.recordValidAction();
           }
           break;
         case "KeyE":
@@ -401,12 +407,33 @@ window.GameApp.Game = class Game {
   }
 
   /**
+   * Register a valid player action; every 5th action rotates gravity 90° clockwise.
+   */
+  recordValidAction() {
+    if (this.state !== "playing") return;
+    this.validActionCount += 1;
+    if (this.validActionCount % 5 === 0) {
+      const nextDir = (this.player.gravityDir + 1) % 4;
+      this.player.setGravityDir(nextDir);
+      this.workshop.screenShake = Math.min(6, this.workshop.screenShake + 3.5);
+      this.sound.playRingLock();
+      this._showToast(
+        `Gravity Shifted: ${this.gravityNames[nextDir]}`,
+        this.player.x,
+        Math.max(70, Math.min(this.height - 70, this.player.y - 54))
+      );
+    }
+    this._emitTelemetry();
+  }
+
+  /**
    * Trigger a jump from keyboard, right-click, or on-screen button.
    */
   jump(dropDown = false) {
     if (this.state !== "playing") return;
     this.buttonJumpTimer = 0.28;
     this.player.requestJump(dropDown);
+    this.recordValidAction();
   }
 
   _isOverLadder() {
@@ -447,6 +474,7 @@ window.GameApp.Game = class Game {
     const target = this.activeInteractable;
     if (this.player.triggerInteract(target ? target.x : null)) {
       this.pendingInteractTarget = target;
+      this.recordValidAction();
     }
   }
 
@@ -657,6 +685,9 @@ window.GameApp.Game = class Game {
       isGrounded: this.player.isGrounded,
       showDebug: this.showDebug,
       muted: this.sound.muted,
+      gravityDir: this.player.gravityDir,
+      gravityName: this.gravityNames[this.player.gravityDir],
+      actionsUntilShift: 5 - (this.validActionCount % 5),
       astrolabe: this.workshop.astrolabe.getTelemetry(),
     });
   }

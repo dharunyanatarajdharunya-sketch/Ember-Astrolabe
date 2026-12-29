@@ -135,6 +135,7 @@ window.GameApp.Game = class Game {
       // Dragging an Astrolabe altitude ring rotates it directly under the cursor
       if (this.state === "playing" && this.draggingRing) {
         this.workshop.astrolabe.dragRingToPoint(this.draggingRing, pos.x, pos.y);
+        this.sound.playRingRotate();
         canvas.style.cursor = "grabbing";
         this._emitTelemetry();
         return;
@@ -222,6 +223,7 @@ window.GameApp.Game = class Game {
           const stepDeg = e.shiftKey ? 1.5 : 6;
           this.workshop.astrolabe.nudgeRing(ringHit, dir * stepDeg);
           this.workshop.astrolabe.setHover(ringHit);
+          this.sound.playRingRotate();
           this._emitTelemetry();
         }
       },
@@ -450,6 +452,7 @@ window.GameApp.Game = class Game {
     if (this.state !== "playing") return;
     this.buttonJumpTimer = 0.28;
     this.player.requestJump(dropDown);
+    this.sound.playJump();
     this.recordValidAction();
   }
 
@@ -565,24 +568,29 @@ window.GameApp.Game = class Game {
       case "anvil":
         this.workshop.stoke(632, 548);
         this.workshop.astrolabe.addHealth(6);
+        this.sound.playHammerStrike();
         this._showToast("Clang! +6 Cinder", 638, 492);
         break;
       case "central_furnace":
         this.workshop.stoke(640, 520);
         this.workshop.astrolabe.addHealth(8);
+        this.sound.playHammerStrike();
         this._showToast("Furnace Stoked! +8 Cinder", 640, 466);
         break;
       case "left_hearth":
         this.workshop.stoke(188, 536);
         this.workshop.astrolabe.addHealth(5);
+        this.sound.playHammerStrike();
         this._showToast("Smelter Blazing! +5 Cinder", 188, 476);
         break;
       case "quenching_trough":
         this.workshop.quenchBurst();
+        this.sound.playSteamHiss();
         this._showToast("Hiss! Steam Rising", 826, 514);
         break;
       case "boiler_valve":
         this.workshop.valveBurst();
+        this.sound.playSteamHiss();
         this._showToast("Pressure Vented", 1074, 444);
         break;
       default:
@@ -618,6 +626,7 @@ window.GameApp.Game = class Game {
     this.lastTimestamp = performance.now();
     this.accumulator = 0;
     this._setState("playing");
+    this.sound.startAmbience();
     this.workshop.stoke(638, 550);
     this._emitTelemetry();
   }
@@ -790,9 +799,11 @@ window.GameApp.Game = class Game {
 
       if (outerDir !== 0) {
         this.workshop.astrolabe.rotateOuter(outerDir, dt, this.input.shift);
+        this.sound.playRingRotate();
       }
       if (innerDir !== 0) {
         this.workshop.astrolabe.rotateInner(innerDir, dt, this.input.shift);
+        this.sound.playRingRotate();
       }
     }
 
@@ -804,6 +815,11 @@ window.GameApp.Game = class Game {
     }
     if (this.state === "playing" && this.dawnTimeRemaining > 0) {
       this.dawnTimeRemaining = Math.max(0, this.dawnTimeRemaining - dt);
+      if (this.dawnTimeRemaining === 0) {
+        this.sound.playDefeat();
+        this._showToast("Dawn Broke! Press R to Restart", this.width * 0.5, this.height * 0.4);
+        this.pause();
+      }
     }
 
     this.worldData = this.workshop.getWorldData();

@@ -213,9 +213,161 @@ body {
 }
 
 .hud-astrolabe.aligned {
-  border-color: rgba(196, 181, 253, 0.75);
-  color: #e9d5ff;
-  box-shadow: 0 0 18px rgba(167, 139, 250, 0.35);
+  border-color: rgba(74, 222, 128, 0.8);
+  color: #bbf7d0;
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.35);
+}
+
+/* Central Cinder-Health Astrolabe Control Panel */
+.astrolabe-panel {
+  position: fixed;
+  top: max(50px, calc(env(safe-area-inset-top) + 38px));
+  right: max(12px, env(safe-area-inset-right));
+  width: 222px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-brass);
+  background: rgba(16, 11, 10, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 228, 173, 0.12);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: opacity 0.25s ease;
+}
+
+.ap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ap-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffe4b3;
+}
+
+.ap-res {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #86efac;
+}
+
+.ap-health-track {
+  position: relative;
+  height: 15px;
+  border-radius: 999px;
+  background: rgba(34, 18, 14, 0.9);
+  border: 1px solid rgba(212, 166, 82, 0.38);
+  overflow: hidden;
+}
+
+.ap-health-fill {
+  height: 100%;
+  width: 72%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b5230e, #ff6a1a, #ffc652);
+  transition: width 0.15s ease-out;
+}
+
+.ap-health-fill.locked {
+  background: linear-gradient(90deg, #16a34a, #4ade80, #bbf7d0);
+}
+
+.ap-health-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #160d0b;
+  text-shadow: 0 0 6px rgba(255, 240, 200, 0.65);
+}
+
+.ap-row {
+  display: grid;
+  grid-template-columns: 10px 38px 1fr 24px 24px;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.ap-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5a26;
+  box-shadow: 0 0 8px rgba(255, 90, 38, 0.75);
+}
+
+.ap-dot.aligned {
+  background: #4ade80;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.9);
+}
+
+.ap-name {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.ap-deg {
+  color: var(--text-muted);
+  font-size: 10px;
+  text-align: right;
+  padding-right: 2px;
+}
+
+.ap-btn {
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(38, 26, 20, 0.92);
+  color: #ffe4b3;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.ap-btn:hover,
+.ap-btn.pressed {
+  background: rgba(212, 166, 82, 0.28);
+  border-color: rgba(255, 206, 120, 0.8);
+}
+
+.ap-target-btn {
+  margin-top: 2px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(58, 30, 16, 0.65);
+  color: var(--ember-bright);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ap-target-btn:hover {
+  background: rgba(212, 166, 82, 0.24);
+  border-color: rgba(255, 198, 108, 0.72);
+}
+
+@media (max-width: 720px) {
+  .astrolabe-panel {
+    width: 184px;
+    padding: 8px 9px;
+  }
 }
 
 .overlay-actions {

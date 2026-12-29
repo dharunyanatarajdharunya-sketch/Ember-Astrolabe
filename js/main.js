@@ -2,7 +2,7 @@
  * Application Bootstrap
  *
  * Connects the responsive canvas, loading screen, HUD telemetry,
- * interactive keyboard & mouse controls, Ember Astrolabe indicator, and workshop loop.
+ * Central Cinder-Health Astrolabe panel, keyboard/mouse controls, and workshop loop.
  */
 (function bootstrap() {
   const { CONFIG, CanvasManager, Loader, Game } = window.GameApp;
@@ -12,8 +12,24 @@
   const hudPlayerEl = document.getElementById("hud-player");
   const hudAstrolabeEl = document.getElementById("hud-astrolabe");
   const hudControlsEl = document.getElementById("hud-controls");
+  const astrolabePanelEl = document.getElementById("astrolabe-panel");
   const titleOverlayEl = document.getElementById("title-overlay");
   const pauseOverlayEl = document.getElementById("pause-overlay");
+
+  // Astrolabe panel elements
+  const apResonancesEl = document.getElementById("ap-resonances");
+  const apHealthBarEl = document.getElementById("ap-health-bar");
+  const apHealthFillEl = document.getElementById("ap-health-fill");
+  const apHealthTextEl = document.getElementById("ap-health-text");
+  const apOuterDotEl = document.getElementById("ap-outer-dot");
+  const apInnerDotEl = document.getElementById("ap-inner-dot");
+  const apOuterDegEl = document.getElementById("ap-outer-deg");
+  const apInnerDegEl = document.getElementById("ap-inner-deg");
+  const btnOuterCCW = document.getElementById("btn-outer-ccw");
+  const btnOuterCW = document.getElementById("btn-outer-cw");
+  const btnInnerCCW = document.getElementById("btn-inner-ccw");
+  const btnInnerCW = document.getElementById("btn-inner-cw");
+  const btnNewTarget = document.getElementById("btn-new-target");
 
   const btnStart = document.getElementById("btn-start");
   const btnDebug = document.getElementById("btn-debug");
@@ -41,6 +57,9 @@
     if (hudControlsEl) {
       hudControlsEl.classList.toggle("hidden", state !== "playing");
     }
+    if (astrolabePanelEl) {
+      astrolabePanelEl.classList.toggle("hidden", state !== "playing");
+    }
     if (btnPause) {
       btnPause.textContent = state === "paused" ? "Resume" : "Pause";
       btnPause.classList.toggle("hidden", state === "ready");
@@ -59,21 +78,48 @@
     }
   };
 
-  function bindHoldButton(btn, direction) {
+  function bindHoldAction(btn, onChange) {
     if (!btn) return;
     const press = (e) => {
       e.preventDefault();
       btn.classList.add("pressed");
-      if (game) game.setVirtualDirection(direction, true);
+      if (game) onChange(true);
     };
     const release = () => {
       btn.classList.remove("pressed");
-      if (game) game.setVirtualDirection(direction, false);
+      if (game) onChange(false);
     };
     btn.addEventListener("pointerdown", press);
     btn.addEventListener("pointerup", release);
     btn.addEventListener("pointerleave", release);
     btn.addEventListener("pointercancel", release);
+  }
+
+  function updateAstrolabeHud(a) {
+    if (!a) return;
+    if (hudAstrolabeEl) {
+      hudAstrolabeEl.textContent = a.locked
+        ? `Cinder: ${a.health}% • LOCKED`
+        : `Cinder: ${a.health}% • ${a.alignedCount}/2 Aligned`;
+      hudAstrolabeEl.classList.toggle("aligned", a.locked);
+    }
+    if (apResonancesEl) {
+      apResonancesEl.textContent = `★ ${a.resonances}`;
+    }
+    if (apHealthFillEl) {
+      apHealthFillEl.style.width = `${a.health}%`;
+      apHealthFillEl.classList.toggle("locked", a.locked);
+    }
+    if (apHealthTextEl) {
+      apHealthTextEl.textContent = a.locked ? `RESONANT ${a.health}%` : `CINDER ${a.health}%`;
+    }
+    if (apHealthBarEl) {
+      apHealthBarEl.setAttribute("aria-valuenow", String(a.health));
+    }
+    if (apOuterDotEl) apOuterDotEl.classList.toggle("aligned", a.outerAligned);
+    if (apInnerDotEl) apInnerDotEl.classList.toggle("aligned", a.innerAligned);
+    if (apOuterDegEl) apOuterDegEl.textContent = `${a.outerAngle}°→${a.outerTarget}°`;
+    if (apInnerDegEl) apInnerDegEl.textContent = `${a.innerAngle}°→${a.innerTarget}°`;
   }
 
   async function init() {
@@ -91,7 +137,7 @@
           delayMs: 240,
         },
         {
-          label: "Assembling Ember Astrolabe & controls...",
+          label: "Calibrating Central Cinder-Health Astrolabe...",
           delayMs: 280,
           run: () => {
             game = new Game(canvasManager, CONFIG);
@@ -103,10 +149,7 @@
               if (hudPlayerEl) {
                 hudPlayerEl.textContent = `${p.animation.toUpperCase()} • ${p.x},${p.y} • ${p.speed}px/s`;
               }
-              if (hudAstrolabeEl && typeof p.astrolabeStage === "number") {
-                hudAstrolabeEl.textContent = `Astrolabe: ${p.astrolabeName} (${p.astrolabeStage}/${p.astrolabeMax})`;
-                hudAstrolabeEl.classList.toggle("aligned", p.astrolabeStage === p.astrolabeMax);
-              }
+              updateAstrolabeHud(p.astrolabe);
               if (btnDebug) {
                 btnDebug.classList.toggle("active", p.showDebug);
               }
@@ -121,11 +164,17 @@
             });
             btnPause.addEventListener("click", () => game.togglePause());
             btnResume.addEventListener("click", () => game.resume());
-            hudAstrolabeEl.addEventListener("click", () => game.interactWithAstrolabe());
 
-            // Wire interactive on-screen controls
-            bindHoldButton(ctrlLeft, "left");
-            bindHoldButton(ctrlRight, "right");
+            // Wire Astrolabe ring rotation buttons & New Target
+            bindHoldAction(btnOuterCCW, (active) => game.setRingButton("outer", -1, active));
+            bindHoldAction(btnOuterCW, (active) => game.setRingButton("outer", 1, active));
+            bindHoldAction(btnInnerCCW, (active) => game.setRingButton("inner", -1, active));
+            bindHoldAction(btnInnerCW, (active) => game.setRingButton("inner", 1, active));
+            btnNewTarget.addEventListener("click", () => game.interactWithAstrolabe());
+
+            // Wire interactive bottom controls bar
+            bindHoldAction(ctrlLeft, (active) => game.setVirtualDirection("left", active));
+            bindHoldAction(ctrlRight, (active) => game.setVirtualDirection("right", active));
             ctrlJump.addEventListener("click", () => game.jump(false));
             ctrlInteract.addEventListener("click", () => {
               if (game.activeInteractable) {

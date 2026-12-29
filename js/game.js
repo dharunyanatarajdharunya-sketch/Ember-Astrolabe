@@ -45,13 +45,25 @@ window.GameApp.Game = class Game {
       up: false,
       down: false,
       jumpHeld: false,
+      shift: false,
+      outerCCW: false,
+      outerCW: false,
+      innerCCW: false,
+      innerCW: false,
     };
 
     // On-screen button hold state (works cleanly with mouse/touch)
     this.virtualInput = {
       left: false,
       right: false,
+      outerCCW: false,
+      outerCW: false,
+      innerCCW: false,
+      innerCW: false,
     };
+
+    // Active ring being dragged with the mouse ("outer" | "inner" | null)
+    this.draggingRing = null;
 
     // Mouse steering & click-to-move state
     this.mouseMoveTarget = {
@@ -97,11 +109,19 @@ window.GameApp.Game = class Game {
       const pos = toWorld(e.clientX, e.clientY);
       this.workshop.setPointer(pos.x, pos.y, true);
 
-      const overAstrolabe = this.workshop.isPointOnAstrolabe(pos.x, pos.y);
-      this.workshop.astrolabe.hovered = this.state === "playing" && overAstrolabe;
-      canvas.style.cursor = overAstrolabe ? "pointer" : "crosshair";
+      // Dragging an Astrolabe altitude ring rotates it directly under the cursor
+      if (this.state === "playing" && this.draggingRing) {
+        this.workshop.astrolabe.dragRingToPoint(this.draggingRing, pos.x, pos.y);
+        canvas.style.cursor = "grabbing";
+        this._emitTelemetry();
+        return;
+      }
 
-      // Holding left mouse button smoothly steers toward cursor
+      const ringHit = this.state === "playing" ? this.workshop.astrolabe.hitTestRing(pos.x, pos.y) : null;
+      this.workshop.astrolabe.setHover(ringHit);
+      canvas.style.cursor = ringHit === "outer" || ringHit === "inner" ? "grab" : ringHit === "core" ? "pointer" : "crosshair";
+
+      // Holding left mouse button on the workshop floor smoothly steers toward cursor
       if (this.state === "playing" && this.mouseMoveTarget.dragging) {
         this.mouseMoveTarget.x = pos.x;
         this.mouseMoveTarget.active = true;
@@ -120,15 +140,29 @@ window.GameApp.Game = class Game {
         return;
       }
 
-      // Left-click directly on the Ember Astrolabe = Interact & Align immediately
-      if (e.button === 0 && this.workshop.isPointOnAstrolabe(pos.x, pos.y)) {
-        this.mouseMoveTarget.active = false;
-        this.mouseMoveTarget.dragging = false;
-        this.interactWithAstrolabe();
-        return;
+      // Left-click directly on either Central Astrolabe altitude ring = drag to rotate!
+      if (e.button === 0) {
+        const ringHit = this.workshop.astrolabe.hitTestRing(pos.x, pos.y);
+        if (ringHit === "outer" || ringHit === "inner") {
+          this.draggingRing = ringHit;
+          if (ringHit === "outer") this.workshop.astrolabe.outer.dragging = true;
+          if (ringHit === "inner") this.workshop.astrolabe.inner.dragging = true;
+          this.mouseMoveTarget.active = false;
+          this.mouseMoveTarget.dragging = false;
+          this.workshop.astrolabe.dragRingToPoint(ringHit, pos.x, pos.y);
+          canvas.style.cursor = "grabbing";
+          this._emitTelemetry();
+          return;
+        }
+        if (ringHit === "core") {
+          this.mouseMoveTarget.active = false;
+          this.mouseMoveTarget.dragging = false;
+          this.interactWithAstrolabe();
+          return;
+        }
       }
 
-      // Left-click anywhere else on the workshop canvas = Move toward cursor + subtle spark
+      // Left-click anywhere else on the workshop canvas = Move toward cursor
       if (e.button === 0) {
         this.mouseMoveTarget.x = Math.max(this.worldData.bounds.left, Math.min(this.worldData.bounds.right, pos.x));
         this.mouseMoveTarget.active = true;
@@ -140,10 +174,15 @@ window.GameApp.Game = class Game {
 
     window.addEventListener("pointerup", () => {
       this.mouseMoveTarget.dragging = false;
+      if (this.draggingRing) {
+        this.workshop.astrolabe.outer.dragging = false;
+        this.workshop.astrolabe.inner.dragging = false;
+        this.draggingRing = null;
+      }
     });
 
     canvas.addEventListener("pointerleave", () => {
-      this.workshop.astrolabe.hovered = false;
+      this.workshop.astrolabe.setHover(null);
       this.workshop.setPointer(this.width * 0.5, this.height * 0.5, false);
     });
 
@@ -211,6 +250,22 @@ window.GameApp.Game = class Game {
             this.triggerInteraction();
           }
           break;
+        case "Digit1":
+          this.input.outerCCW = true;
+          break;
+        case "Digit2":
+          this.input.outerCW = true;
+          break;
+        case "Digit3":
+          this.input.innerCCW = true;
+          break;
+        case "Digit4":
+          this.input.innerCW = true;
+          break;
+        case "ShiftLeft":
+        case "ShiftRight":
+          this.input.shift = true;
+          break;
       }
     });
 
@@ -236,6 +291,22 @@ window.GameApp.Game = class Game {
         case "Space":
           this.input.jumpHeld = false;
           break;
+        case "Digit1":
+          this.input.outerCCW = false;
+          break;
+        case "Digit2":
+          this.input.outerCW = false;
+          break;
+        case "Digit3":
+          this.input.innerCCW = false;
+          break;
+        case "Digit4":
+          this.input.innerCW = false;
+          break;
+        case "ShiftLeft":
+        case "ShiftRight":
+          this.input.shift = false;
+          break;
       }
     });
 
@@ -259,10 +330,30 @@ window.GameApp.Game = class Game {
     this.input.up = false;
     this.input.down = false;
     this.input.jumpHeld = false;
+    this.input.shift = false;
+    this.input.outerCCW = false;
+    this.input.outerCW = false;
+    this.input.innerCCW = false;
+    this.input.innerCW = false;
     this.virtualInput.left = false;
     this.virtualInput.right = false;
+    this.virtualInput.outerCCW = false;
+    this.virtualInput.outerCW = false;
+    this.virtualInput.innerCCW = false;
+    this.virtualInput.innerCW = false;
+    this.draggingRing = null;
     this.mouseMoveTarget.active = false;
     this.mouseMoveTarget.dragging = false;
+  }
+
+  /**
+   * Used by clickable on-screen Astrolabe ring rotation buttons.
+   */
+  setRingButton(ring, dir, active) {
+    if (ring === "outer" && dir < 0) this.virtualInput.outerCCW = active;
+    if (ring === "outer" && dir > 0) this.virtualInput.outerCW = active;
+    if (ring === "inner" && dir < 0) this.virtualInput.innerCCW = active;
+    if (ring === "inner" && dir > 0) this.virtualInput.innerCW = active;
   }
 
   /**
@@ -351,24 +442,27 @@ window.GameApp.Game = class Game {
       case "astrolabe": {
         const res = this.workshop.interactAstrolabe();
         this._showToast(
-          `Astrolabe: ${res.name} (${res.stage}/${res.maxStage})`,
+          `New Target: ${res.outerTarget}° / ${res.innerTarget}°`,
           this.workshop.astrolabe.x,
-          this.workshop.astrolabe.centerY - 68
+          this.workshop.astrolabe.y - 134
         );
         this._emitTelemetry();
         break;
       }
       case "anvil":
         this.workshop.stoke(632, 548);
-        this._showToast("Clang! Blade Tempered", 638, 492);
+        this.workshop.astrolabe.addHealth(6);
+        this._showToast("Clang! +6 Cinder", 638, 492);
         break;
       case "central_furnace":
         this.workshop.stoke(640, 520);
-        this._showToast("Master Furnace Stoked", 640, 466);
+        this.workshop.astrolabe.addHealth(8);
+        this._showToast("Furnace Stoked! +8 Cinder", 640, 466);
         break;
       case "left_hearth":
         this.workshop.stoke(188, 536);
-        this._showToast("Smelter Blazing", 188, 476);
+        this.workshop.astrolabe.addHealth(5);
+        this._showToast("Smelter Blazing! +5 Cinder", 188, 476);
         break;
       case "quenching_trough":
         this.workshop.quenchBurst();
@@ -490,7 +584,6 @@ window.GameApp.Game = class Game {
 
   _emitTelemetry() {
     if (typeof this.onPlayerUpdate !== "function") return;
-    const a = this.workshop.astrolabe;
     this.onPlayerUpdate({
       x: Math.round(this.player.x),
       y: Math.round(this.player.y),
@@ -498,9 +591,7 @@ window.GameApp.Game = class Game {
       animation: this.player.animation,
       isGrounded: this.player.isGrounded,
       showDebug: this.showDebug,
-      astrolabeStage: a.stage,
-      astrolabeName: a.stageNames[a.stage],
-      astrolabeMax: a.stageNames.length - 1,
+      astrolabe: this.workshop.astrolabe.getTelemetry(),
     });
   }
 
@@ -545,6 +636,23 @@ window.GameApp.Game = class Game {
 
   update(dt) {
     this.workshop.update(dt);
+
+    // Apply continuous keyboard / button rotation controls to the two Astrolabe rings
+    if (this.state === "playing") {
+      const outerDir =
+        (this.input.outerCW || this.virtualInput.outerCW ? 1 : 0) -
+        (this.input.outerCCW || this.virtualInput.outerCCW ? 1 : 0);
+      const innerDir =
+        (this.input.innerCW || this.virtualInput.innerCW ? 1 : 0) -
+        (this.input.innerCCW || this.virtualInput.innerCCW ? 1 : 0);
+
+      if (outerDir !== 0) {
+        this.workshop.astrolabe.rotateOuter(outerDir, dt, this.input.shift);
+      }
+      if (innerDir !== 0) {
+        this.workshop.astrolabe.rotateInner(innerDir, dt, this.input.shift);
+      }
+    }
 
     if (this.buttonJumpTimer > 0) {
       this.buttonJumpTimer = Math.max(0, this.buttonJumpTimer - dt);

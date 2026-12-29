@@ -24,10 +24,7 @@
       <div class="hud-group">
         <span class="hud-badge" id="hud-fps">FPS: --</span>
         <span class="hud-badge" id="hud-player">IDLE • 540,618 • 0px/s</span>
-        <button id="hud-astrolabe" class="hud-btn hud-astrolabe" type="button"
-          title="Click to Align the Ember Astrolabe (E)">
-          Astrolabe: Dormant (0/3)
-        </button>
+        <span class="hud-badge hud-astrolabe" id="hud-astrolabe">Cinder: 72% • 0/2 Aligned</span>
       </div>
       <div class="hud-group">
         <button id="btn-debug" class="hud-btn" type="button" title="Toggle Collision Hitboxes (H)">
@@ -41,6 +38,33 @@
         </button>
       </div>
     </header>
+
+    <!-- Compact Central Cinder-Health Astrolabe Control Panel (visible during play) -->
+    <aside id="astrolabe-panel" class="astrolabe-panel hidden" aria-label="Cinder-Health Astrolabe Controls">
+      <div class="ap-header">
+        <span class="ap-title">Cinder Astrolabe</span>
+        <span class="ap-res" id="ap-resonances">★ 0</span>
+      </div>
+      <div class="ap-health-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72" id="ap-health-bar">
+        <div class="ap-health-fill" id="ap-health-fill"></div>
+        <span class="ap-health-text" id="ap-health-text">CINDER 72%</span>
+      </div>
+      <div class="ap-row">
+        <span class="ap-dot" id="ap-outer-dot" title="Outer Altitude Ring Alignment"></span>
+        <span class="ap-name">Outer</span>
+        <span class="ap-deg" id="ap-outer-deg">300°→45°</span>
+        <button id="btn-outer-ccw" class="ap-btn" type="button" title="Rotate Outer Ring CCW (1)">↺</button>
+        <button id="btn-outer-cw" class="ap-btn" type="button" title="Rotate Outer Ring CW (2)">↻</button>
+      </div>
+      <div class="ap-row">
+        <span class="ap-dot" id="ap-inner-dot" title="Inner Altitude Ring Alignment"></span>
+        <span class="ap-name">Inner</span>
+        <span class="ap-deg" id="ap-inner-deg">110°→225°</span>
+        <button id="btn-inner-ccw" class="ap-btn" type="button" title="Rotate Inner Ring CCW (3)">↺</button>
+        <button id="btn-inner-cw" class="ap-btn" type="button" title="Rotate Inner Ring CW (4)">↻</button>
+      </div>
+      <button id="btn-new-target" class="ap-target-btn" type="button" title="Set New Celestial Target Angles">New Target</button>
+    </aside>
 
     <!-- Always-Clear On-Screen Keyboard & Mouse Controls Panel (visible during play) -->
     <footer id="hud-controls" class="controls-bar hidden" aria-label="Game Controls">
@@ -57,8 +81,8 @@
       <span class="ctrl-divider" aria-hidden="true"></span>
       <div class="ctrl-group">
         <button id="ctrl-interact" class="ctrl-btn ctrl-accent" type="button"
-          title="Interact with Astrolabe &amp; Forge Props (E)">Interact</button>
-        <span class="ctrl-label"><kbd>E</kbd> / Click Astrolabe</span>
+          title="Interact / New Astrolabe Target (E)">Interact</button>
+        <span class="ctrl-label"><kbd>1</kbd><kbd>2</kbd> Outer • <kbd>3</kbd><kbd>4</kbd> Inner • Drag Rings</span>
       </div>
       <span class="ctrl-divider" aria-hidden="true"></span>
       <div class="ctrl-group">
@@ -123,6 +147,7 @@
   <script src="js/config.js"></script>
   <script src="js/canvas.js"></script>
   <script src="js/loader.js"></script>
+  <script src="js/astrolabe.js"></script>
   <script src="js/workshop.js"></script>
   <script src="js/player.js"></script>
   <script src="js/game.js"></script>

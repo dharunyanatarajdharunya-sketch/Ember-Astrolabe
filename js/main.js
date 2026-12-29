@@ -19,7 +19,12 @@
   const introBannerEl = document.getElementById("intro-banner");
   const astrolabePanelEl = document.getElementById("astrolabe-panel");
   const titleOverlayEl = document.getElementById("title-overlay");
+  const instructionsOverlayEl = document.getElementById("instructions-overlay");
   const pauseOverlayEl = document.getElementById("pause-overlay");
+  const victoryOverlayEl = document.getElementById("victory-overlay");
+  const defeatOverlayEl = document.getElementById("defeat-overlay");
+  const victoryStatsEl = document.getElementById("victory-stats");
+  const defeatReasonEl = document.getElementById("defeat-reason");
 
   // Astrolabe panel elements
   const apPuzzleNameEl = document.getElementById("ap-puzzle-name");
@@ -42,6 +47,9 @@
   const btnNewTarget = document.getElementById("btn-new-target");
 
   const btnStart = document.getElementById("btn-start");
+  const btnStartL2 = document.getElementById("btn-start-l2");
+  const btnInstructions = document.getElementById("btn-instructions");
+  const btnInstBack = document.getElementById("btn-inst-back");
   const btnLevel = document.getElementById("btn-level");
   const btnMute = document.getElementById("btn-mute");
   const btnDebug = document.getElementById("btn-debug");
@@ -49,6 +57,12 @@
   const btnPause = document.getElementById("btn-pause");
   const btnResume = document.getElementById("btn-resume");
   const btnPauseRestart = document.getElementById("btn-pause-restart");
+  const btnPauseMenu = document.getElementById("btn-pause-menu");
+  const btnVictoryNext = document.getElementById("btn-victory-next");
+  const btnVictoryRestart = document.getElementById("btn-victory-restart");
+  const btnVictoryMenu = document.getElementById("btn-victory-menu");
+  const btnDefeatRestart = document.getElementById("btn-defeat-restart");
+  const btnDefeatMenu = document.getElementById("btn-defeat-menu");
 
   // Clickable on-screen controls for mouse & touch players
   const ctrlLeft = document.getElementById("ctrl-left");
@@ -63,8 +77,24 @@
 
   const syncUiToState = (state) => {
     titleOverlayEl.classList.toggle("hidden", state !== "ready");
+    if (instructionsOverlayEl) instructionsOverlayEl.classList.add("hidden");
     pauseOverlayEl.classList.toggle("hidden", state !== "paused");
+    if (victoryOverlayEl) victoryOverlayEl.classList.toggle("hidden", state !== "victory");
+    if (defeatOverlayEl) defeatOverlayEl.classList.toggle("hidden", state !== "defeat");
     hudEl.classList.toggle("hidden", state === "loading");
+
+    if (state === "victory" && victoryStatsEl && game) {
+      const a = game.workshop.astrolabe.getTelemetry();
+      const mins = Math.floor(game.dawnTimeRemaining / 60);
+      const secs = String(Math.ceil(game.dawnTimeRemaining % 60)).padStart(2, "0");
+      victoryStatsEl.textContent = `Level ${game.workshop.level} Complete! Cinder ${a.health}% • ${game.validActionCount} Actions • Dawn Left 0${mins}:${secs}`;
+      if (btnVictoryNext) {
+        btnVictoryNext.classList.toggle("hidden", game.workshop.level === 2);
+      }
+    }
+    if (state === "defeat" && defeatReasonEl && game) {
+      defeatReasonEl.textContent = game.defeatReason || "Dawn broke before the star bearings were triangulated.";
+    }
 
     if (hudControlsEl) {
       hudControlsEl.classList.toggle("hidden", state !== "playing");
@@ -221,7 +251,22 @@
               }
             };
 
-            btnStart.addEventListener("click", () => game.start());
+            btnStart.addEventListener("click", () => game.start(1));
+            btnStartL2.addEventListener("click", () => game.start(2));
+            btnInstructions.addEventListener("click", () => {
+              titleOverlayEl.classList.add("hidden");
+              instructionsOverlayEl.classList.remove("hidden");
+            });
+            btnInstBack.addEventListener("click", () => {
+              instructionsOverlayEl.classList.add("hidden");
+              titleOverlayEl.classList.remove("hidden");
+            });
+            btnPauseMenu.addEventListener("click", () => game.goToMenu());
+            btnVictoryNext.addEventListener("click", () => game.setLevel(2));
+            btnVictoryRestart.addEventListener("click", () => game.restart());
+            btnVictoryMenu.addEventListener("click", () => game.goToMenu());
+            btnDefeatRestart.addEventListener("click", () => game.restart());
+            btnDefeatMenu.addEventListener("click", () => game.goToMenu());
             btnLevel.addEventListener("click", () => {
               const lvl = game.toggleLevel();
               btnLevel.textContent = lvl === 2 ? "Level 2: Foundry" : "Level 1: Intro";

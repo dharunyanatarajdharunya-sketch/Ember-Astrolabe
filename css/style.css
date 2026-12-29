@@ -481,6 +481,32 @@ body {
   }
 }
 
+.menu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.overlay-wide {
+  width: min(94vw, 540px);
+}
+
+.inst-list {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 0 0 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inst-list strong {
+  color: #ffe8c2;
+}
+
 .overlay-actions {
   display: flex;
   align-items: center;

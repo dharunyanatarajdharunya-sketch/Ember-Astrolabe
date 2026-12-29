@@ -515,6 +515,9 @@ window.GameApp.Game = class Game {
       if (result.triangulated) {
         this.sound.playTriangulationSuccess();
         this.workshop.stoke(this.workshop.astrolabe.x, this.workshop.astrolabe.y);
+        this._setState("victory");
+        this._emitTelemetry();
+        return;
       } else {
         this.sound.playCorrectAlignment();
         this.workshop.stoke(this.workshop.astrolabe.x, this.workshop.astrolabe.y);
@@ -626,7 +629,17 @@ window.GameApp.Game = class Game {
     }
   }
 
-  start() {
+  goToMenu() {
+    this._clearInputs();
+    this._setState("ready");
+    this._emitTelemetry();
+  }
+
+  start(level = null) {
+    if (level !== null) {
+      this.workshop.setLevel(level);
+      this.worldData = this.workshop.getWorldData();
+    }
     this.lastTimestamp = performance.now();
     this.accumulator = 0;
     this._setState("playing");
@@ -746,6 +759,7 @@ window.GameApp.Game = class Game {
       validActionCount: this.validActionCount,
       actionsUntilShift: 5 - (this.validActionCount % 5),
       dawnTimeRemaining: Math.max(0, Math.ceil(this.dawnTimeRemaining)),
+      defeatReason: this.defeatReason || "",
       introStep: this.introStep,
       introText: this.introSteps[this.introStep],
       astrolabe: this.workshop.astrolabe.getTelemetry(),
@@ -822,10 +836,17 @@ window.GameApp.Game = class Game {
     if (this.state === "playing" && this.dawnTimeRemaining > 0) {
       this.dawnTimeRemaining = Math.max(0, this.dawnTimeRemaining - dt);
       if (this.dawnTimeRemaining === 0) {
+        this.defeatReason = "Dawn broke before the star bearings were triangulated.";
         this.sound.playDefeat();
-        this._showToast("Dawn Broke! Press R to Restart", this.width * 0.5, this.height * 0.4);
-        this.pause();
+        this._setState("defeat");
+        this._emitTelemetry();
       }
+    }
+    if (this.state === "playing" && this.workshop.astrolabe.health <= 0) {
+      this.defeatReason = "The Cinder Core went cold.";
+      this.sound.playDefeat();
+      this._setState("defeat");
+      this._emitTelemetry();
     }
 
     this.worldData = this.workshop.getWorldData();

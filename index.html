@@ -124,29 +124,82 @@
       </div>
     </footer>
 
-    <!-- Title / Ready Overlay -->
-    <section id="title-overlay" class="overlay overlay-clear hidden" aria-label="Enter Workshop">
+    <!-- Main Game Menu Overlay -->
+    <section id="title-overlay" class="overlay overlay-clear hidden" aria-label="Main Menu">
       <div class="overlay-card">
-        <p class="eyebrow">Introductory Bellows Room</p>
+        <p class="eyebrow">Obsidian &amp; Brass Foundry</p>
         <h1 class="overlay-title">Ember Astrolabe</h1>
-        <p class="overlay-subtitle">Follow the glowing forge chevrons across the wooden platforms to reach the two-node
-          Cinder Astrolabe and align the star bearings.</p>
-        <button id="btn-start" class="primary-btn" type="button">Enter Workshop</button>
-        <p class="hint"><kbd>A</kbd><kbd>D</kbd> / Click Move • <kbd>W</kbd>/<kbd>Space</kbd> / R-Click Jump •
-          <kbd>E</kbd> Interact • <kbd>R</kbd> Restart
-        </p>
+        <p class="overlay-subtitle">Align the twin altitude rings, master 90° gravity shifts, and triangulate the star
+          bearings before dawn.</p>
+        <div class="menu-stack">
+          <button id="btn-start" class="primary-btn" type="button">Play Level 1: Intro</button>
+          <button id="btn-start-l2" class="secondary-btn" type="button">Play Level 2: Deep Foundry</button>
+          <button id="btn-instructions" class="secondary-btn" type="button">How to Play</button>
+        </div>
+        <p class="hint"><kbd>Space</kbd> Start • <kbd>A</kbd><kbd>D</kbd> Move • <kbd>V</kbd> Verify • <kbd>R</kbd>
+          Restart</p>
       </div>
     </section>
 
-    <!-- Pause Overlay -->
+    <!-- Instructions Screen Overlay -->
+    <section id="instructions-overlay" class="overlay overlay-dim hidden" aria-label="How to Play">
+      <div class="overlay-card overlay-wide">
+        <p class="eyebrow">Apprentice Manual</p>
+        <h2 class="overlay-title">How to Play</h2>
+        <ul class="inst-list">
+          <li><strong>Move &amp; Jump:</strong> <kbd>A</kbd>/<kbd>D</kbd> or Click canvas to walk;
+            <kbd>W</kbd>/<kbd>Space</kbd> or Right-Click to jump; <kbd>S</kbd>+<kbd>Space</kbd> to drop through hatches.
+          </li>
+          <li><strong>Ring Alignment:</strong> Rotate Outer (<kbd>1</kbd>/<kbd>2</kbd>) &amp; Inner
+            (<kbd>3</kbd>/<kbd>4</kbd>) rings, or drag/scroll them on canvas until both lamps glow green.</li>
+          <li><strong>Star Triangulation:</strong> Press <kbd>V</kbd>, click the Cinder Core, or click <em>Verify</em>
+            to lock in each star bearing (5 total).</li>
+          <li><strong>90° Gravity Shift:</strong> Every <strong>5th valid action</strong> rotates gravity 90° clockwise!
+            Level 2 bearings require matching gravity.</li>
+          <li><strong>Hazards (Level 2):</strong> Avoid glowing charcoal pits, molten slag, and moving dying charcoal
+            drafts.</li>
+        </ul>
+        <button id="btn-inst-back" class="primary-btn" type="button">Back to Menu</button>
+      </div>
+    </section>
+
+    <!-- Pause Menu Overlay -->
     <section id="pause-overlay" class="overlay overlay-dim hidden" aria-label="Workshop Paused">
       <div class="overlay-card">
         <p class="eyebrow">Bellows Halted</p>
         <h2 class="overlay-title">Paused</h2>
-        <p class="overlay-subtitle">The forge holds its breath. Resume to continue or restart from the beginning.</p>
+        <p class="overlay-subtitle">The forge holds its breath. Resume, restart, or return to the main menu.</p>
         <div class="overlay-actions">
           <button id="btn-resume" class="primary-btn" type="button">Resume</button>
           <button id="btn-pause-restart" class="secondary-btn" type="button">Restart</button>
+          <button id="btn-pause-menu" class="secondary-btn" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory Screen Overlay -->
+    <section id="victory-overlay" class="overlay overlay-dim hidden" aria-label="Victory">
+      <div class="overlay-card">
+        <p class="eyebrow">Celestial Harmony Restored</p>
+        <h2 class="overlay-title">Victory!</h2>
+        <p class="overlay-subtitle" id="victory-stats">All 5 Star Bearings triangulated before dawn.</p>
+        <div class="overlay-actions">
+          <button id="btn-victory-next" class="primary-btn" type="button">Next: Level 2</button>
+          <button id="btn-victory-restart" class="secondary-btn" type="button">Play Again</button>
+          <button id="btn-victory-menu" class="secondary-btn" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Defeat Screen Overlay -->
+    <section id="defeat-overlay" class="overlay overlay-dim hidden" aria-label="Defeat">
+      <div class="overlay-card">
+        <p class="eyebrow">The Forge Fades</p>
+        <h2 class="overlay-title">Defeat</h2>
+        <p class="overlay-subtitle" id="defeat-reason">Dawn broke before the star bearings were triangulated.</p>
+        <div class="overlay-actions">
+          <button id="btn-defeat-restart" class="primary-btn" type="button">Instant Restart</button>
+          <button id="btn-defeat-menu" class="secondary-btn" type="button">Main Menu</button>
         </div>
       </div>
     </section>

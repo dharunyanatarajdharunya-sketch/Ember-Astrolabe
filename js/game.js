@@ -815,6 +815,24 @@ window.GameApp.Game = class Game {
       }
     }
 
+    // Check Level 2 moving dying charcoal drafts
+    if (this.state === "playing" && this.hazardCooldown <= 0 && this.worldData.draftHazards) {
+      const pb = this.player.getBounds();
+      for (const d of this.worldData.draftHazards) {
+        const dist = Math.hypot(pb.centerX - d.x, pb.centerY - d.y);
+        if (dist <= d.radius + 16) {
+          this.hazardCooldown = 0.85;
+          this.player.vy = -320;
+          this.player.vx = (pb.centerX >= d.x ? 1 : -1) * 260;
+          this.workshop.astrolabe.addHealth(-10);
+          this.workshop.screenShake = Math.min(6, this.workshop.screenShake + 3.5);
+          this.sound.playIncorrectAlignment();
+          this._showToast("Chilled by Dying Charcoal Draft! -10 Cinder", this.player.x, this.player.y - 72);
+          break;
+        }
+      }
+    }
+
     this.activeInteractable = this.state === "playing" ? this._findNearestInteractable() : null;
 
     // Advance Level 1 Introductory Puzzle tutorial steps

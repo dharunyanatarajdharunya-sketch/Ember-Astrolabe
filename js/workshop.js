@@ -35,6 +35,13 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       { id: "molten_slag", x: 912, y: 598, width: 148, height: 22, label: "Molten Slag" },
     ];
 
+    // Moving dying charcoal drafts (active in Level 2 with predictable patrol paths)
+    this.charcoalDrafts = [
+      { id: "draft_mid", x: 640, y: 415, baseX: 640, baseY: 415, ampX: 330, ampY: 0, speed: 1.15, phase: 0, radius: 28, label: "Dying Charcoal Draft" },
+      { id: "draft_east", x: 960, y: 300, baseX: 960, baseY: 300, ampX: 110, ampY: 130, speed: 1.3, phase: 1.4, radius: 26, label: "Dying Charcoal Draft" },
+      { id: "draft_low", x: 640, y: 565, baseX: 640, baseY: 565, ampX: 400, ampY: 0, speed: 0.95, phase: 2.6, radius: 26, label: "Dying Charcoal Draft" },
+    ];
+
     // Seeded PRNG so the workshop masonry and wood grain remain consistent across frames
     this._seed = 13379;
 
@@ -467,6 +474,7 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       bounds: { left: 26, right: 1254, top: 24, bottom: 618 },
       colliders,
       hazards: this.level === 2 ? this.hazards : [],
+      draftHazards: this.level === 2 ? this.charcoalDrafts : [],
       ladders: [
         { id: "left_ladder", x: 64, y: 365, width: 32, height: 253 },
         { id: "right_ladder", x: 1190, y: 342, width: 34, height: 276 },
@@ -785,6 +793,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawWeaponRack(ctx, x, y) {
@@ -888,6 +942,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -1210,6 +1310,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderStaticPlatforms(ctx) {
@@ -1322,6 +1468,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -1507,6 +1699,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawSlantedLadder(ctx, xBottom, yBottom, xTop, yTop, width) {
@@ -1597,6 +1835,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawVerticalLadder(ctx, x, yTop, yBottom, width) {
@@ -1665,6 +1949,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -1752,6 +2082,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawWoodenCrate(ctx, x, baseY, w, h) {
@@ -1832,6 +2208,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawCoalBasket(ctx, cx, baseY) {
@@ -1909,6 +2331,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawBlueprintTable(ctx, x, baseY) {
@@ -1983,6 +2451,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -2131,6 +2645,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawRivets(ctx, x1, y1, x2, y2, count, radius) {
@@ -2206,6 +2766,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -2233,11 +2839,15 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     // Update Central Cinder-Health Astrolabe rings & vitality
     this.astrolabe.update(dt);
 
-    // Update Level 2 moving machinery platforms
+    // Update Level 2 moving machinery platforms & predictable dying charcoal drafts
     if (this.level === 2) {
       for (const mp of this.movingPlatforms) {
         mp.x = mp.baseX + Math.sin(this.time * mp.speed + mp.phase) * mp.ampX;
         mp.y = mp.baseY + Math.cos(this.time * mp.speed + mp.phase) * mp.ampY;
+      }
+      for (const d of this.charcoalDrafts) {
+        d.x = d.baseX + Math.sin(this.time * d.speed + d.phase) * d.ampX;
+        d.y = d.baseY + Math.cos(this.time * d.speed + d.phase) * d.ampY;
       }
     }
 
@@ -2495,6 +3105,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderMoveMarker(ctx) {
@@ -2562,6 +3218,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -2651,6 +3353,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderInteractPrompt(ctx, item) {
@@ -2732,6 +3480,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -2841,6 +3635,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -2967,6 +3807,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -3105,6 +3991,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderCruciblePour(ctx, heatLevel) {
@@ -3185,6 +4117,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -3305,6 +4283,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -3443,6 +4467,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawPressureGauge(ctx, cx, cy, r) {
@@ -3550,6 +4620,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -3667,6 +4783,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderHangingGantry(ctx, heatLevel) {
@@ -3760,6 +4922,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -3875,6 +5083,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -4027,6 +5281,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -4197,6 +5497,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderSmoke(ctx) {
@@ -4265,6 +5611,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -4338,6 +5730,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -4432,6 +5870,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderDustMotes(ctx) {
@@ -4499,6 +5983,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -4589,6 +6119,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderSparks(ctx) {
@@ -4663,6 +6239,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -4776,6 +6398,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeRect(h.x, h.y, h.width, h.height);
       ctx.restore();
     }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _renderForegroundFraming(ctx) {
@@ -4867,6 +6535,52 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
       ctx.strokeStyle = "#ff6614";
       ctx.lineWidth = 2;
       ctx.strokeRect(h.x, h.y, h.width, h.height);
+      ctx.restore();
+    }
+
+    // 4. Moving dying charcoal drafts with predictable patrol rails & warning animations
+    for (const d of this.charcoalDrafts) {
+      const warnPulse = 0.5 + 0.5 * Math.sin(this.time * 8 + d.phase);
+
+      ctx.save();
+      // Predictable patrol path telegraph line
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(d.baseX - d.ampX, d.baseY - d.ampY);
+      ctx.lineTo(d.baseX + d.ampX, d.baseY + d.ampY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer pulsing warning ring
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.35 + warnPulse * 0.55})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius + 6 + warnPulse * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Swirling dark-ash & dying-ember vortex core
+      const vGrad = ctx.createRadialGradient(d.x, d.y, 4, d.x, d.y, d.radius);
+      vGrad.addColorStop(0, "rgba(251, 146, 60, 0.85)");
+      vGrad.addColorStop(0.5, "rgba(51, 65, 85, 0.78)");
+      vGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating draft blades
+      ctx.translate(d.x, d.y);
+      ctx.rotate(this.time * 4.5 + d.phase);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius * 0.65, 0, Math.PI * 0.6);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }

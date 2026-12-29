@@ -27,6 +27,9 @@
         <span class="hud-badge hud-astrolabe" id="hud-astrolabe">Cinder: 72% • 0/2 Aligned</span>
       </div>
       <div class="hud-group">
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle Sound (M)">
+          Sound: ON
+        </button>
         <button id="btn-debug" class="hud-btn" type="button" title="Toggle Collision Hitboxes (H)">
           Hitboxes
         </button>
@@ -43,7 +46,14 @@
     <aside id="astrolabe-panel" class="astrolabe-panel hidden" aria-label="Cinder-Health Astrolabe Controls">
       <div class="ap-header">
         <span class="ap-title" id="ap-puzzle-name">1. Ignis Prime</span>
-        <span class="ap-res" id="ap-resonances">★ 0</span>
+        <span class="ap-res" id="ap-resonances">0/5</span>
+      </div>
+      <div class="ap-pips" id="ap-progress-pips" aria-label="Triangulation Progress">
+        <span class="ap-pip"></span>
+        <span class="ap-pip"></span>
+        <span class="ap-pip"></span>
+        <span class="ap-pip"></span>
+        <span class="ap-pip"></span>
       </div>
       <div class="ap-health-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"
         id="ap-health-bar">
@@ -155,6 +165,7 @@
   <script src="js/config.js"></script>
   <script src="js/canvas.js"></script>
   <script src="js/loader.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/astrolabe.js"></script>
   <script src="js/workshop.js"></script>
   <script src="js/player.js"></script>

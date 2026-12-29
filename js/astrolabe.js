@@ -38,14 +38,18 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     ];
     this.puzzleIndex = 0;
     this.puzzlesSolved = 0;
+    this.totalPuzzles = 5;
+    this.triangulated = false;
 
     // Visual pulses & feedback
     this.pulse = 0;
     this.lockFlash = 0;
     this.incorrectFlash = 0;
+    this.triangulationFlash = 0;
     this.lastVerification = null; // { correct: bool, message: string }
     this.wasBothAligned = false;
     this.onDualLock = null;
+    this.onRingLock = null;
 
     // Outer Altitude Ring (Solar Brass Meridian)
     this.outer = {
@@ -225,12 +229,22 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
       this.pulse = 1.0;
       this.addHealth(15);
       const current = this.starBearings[this.puzzleIndex] || { name: "Star Bearing" };
+      const isTriangulationComplete = this.puzzlesSolved > 0 && this.puzzlesSolved % this.totalPuzzles === 0;
+      if (isTriangulationComplete) {
+        this.triangulated = true;
+        this.triangulationFlash = 1.0;
+        this.addHealth(25);
+      }
       this.lastVerification = {
         correct: true,
-        message: `Correct! ${current.name} Aligned`,
+        triangulated: isTriangulationComplete,
+        message: isTriangulationComplete
+          ? `Triangulation Complete! (${this.puzzlesSolved}/${this.totalPuzzles})`
+          : `Correct! ${current.name} Aligned`,
       };
       return {
         correct: true,
+        triangulated: isTriangulationComplete,
         message: this.lastVerification.message,
         outerDiff: oDiff,
         innerDiff: iDiff,
@@ -266,9 +280,11 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     this.resonances = 0;
     this.puzzleIndex = 0;
     this.puzzlesSolved = 0;
+    this.triangulated = false;
     this.pulse = 0.65;
     this.lockFlash = 0;
     this.incorrectFlash = 0;
+    this.triangulationFlash = 0;
     this.lastVerification = null;
     this.outer.angle = 300;
     this.outer.targetAngle = this.starBearings[0].outer;
@@ -293,6 +309,9 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     // Small crisp pulse when an individual ring locks into its target bracket
     if ((this.outer.aligned && !prevOuter) || (this.inner.aligned && !prevInner)) {
       this.pulse = Math.max(this.pulse, 0.6);
+      if (typeof this.onRingLock === "function") {
+        this.onRingLock();
+      }
     }
 
     const bothNow = this.isBothAligned();
@@ -315,6 +334,7 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     this.pulse = Math.max(0, this.pulse - dt * 1.1);
     this.lockFlash = Math.max(0, this.lockFlash - dt * 1.35);
     this.incorrectFlash = Math.max(0, this.incorrectFlash - dt * 1.8);
+    this.triangulationFlash = Math.max(0, this.triangulationFlash - dt * 0.9);
 
     // Living Cinder-Health response based on alignment status
     const count = this.getAlignmentCount();
@@ -347,6 +367,8 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
       puzzleName: current.name,
       puzzleNumber: this.puzzleIndex + 1,
       puzzlesSolved: this.puzzlesSolved,
+      totalPuzzles: this.totalPuzzles,
+      triangulated: this.triangulated,
       incorrectFlash: this.incorrectFlash,
     };
   }
@@ -414,6 +436,31 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     // 7. Two adjustable altitude rings with engraved ticks & glowing pointer chevrons
     this._renderAltitudeRing(ctx, cx, cy, this.outer, "outer");
     this._renderAltitudeRing(ctx, cx, cy, this.inner, "inner");
+
+    // 7b. Glowing Triangulation Geometry connecting both aligned pointers & core
+    if (both || this.triangulationFlash > 0.02) {
+      const oa = CinderAstrolabe.degToRad(this.outer.angle);
+      const ia = CinderAstrolabe.degToRad(this.inner.angle);
+      const ox = cx + Math.cos(oa) * this.outer.radius;
+      const oy = cy + Math.sin(oa) * this.outer.radius;
+      const ix = cx + Math.cos(ia) * this.inner.radius;
+      const iy = cy + Math.sin(ia) * this.inner.radius;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const alpha = Math.max(both ? 0.55 : 0, this.triangulationFlash * 0.9);
+      ctx.strokeStyle = `rgba(134, 239, 172, ${alpha})`;
+      ctx.fillStyle = `rgba(74, 222, 128, ${alpha * 0.16})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(ox, oy);
+      ctx.lineTo(ix, iy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 8. Dual stationary Alignment Indicator Lamps with live ring degree positions
     this._renderIndicatorLamp(ctx, cx - this.frameRadius - 28, cy, this.outer, "OUTER", "1·2");

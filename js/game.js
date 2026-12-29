@@ -31,6 +31,8 @@ window.GameApp.Game = class Game {
     // Scene & world geometry
     this.workshop = new window.GameApp.BlacksmithWorkshop(config);
     this.worldData = this.workshop.getWorldData();
+    this.sound = new window.GameApp.SoundEngine();
+    this.workshop.astrolabe.onRingLock = () => this.sound.playRingLock();
 
     // Main player character spawned near the hero anvil on the stone floor
     this.spawnX = 540;
@@ -274,6 +276,11 @@ window.GameApp.Game = class Game {
             this.verifyBearing();
           }
           break;
+        case "KeyM":
+          if (!e.repeat) {
+            this.toggleMute();
+          }
+          break;
         case "Digit1":
           this.input.outerCCW = true;
           break;
@@ -444,15 +451,19 @@ window.GameApp.Game = class Game {
   }
 
   /**
-   * Verify the current Star Bearing alignment and show Correct / Incorrect feedback.
+   * Verify the current Star Bearing alignment and show Correct / Incorrect / Triangulation feedback.
    */
   verifyBearing() {
     if (this.state !== "playing") return;
     const result = this.workshop.astrolabe.verifyAlignment();
     if (result.correct) {
-      this.workshop.stoke(this.workshop.astrolabe.x, this.workshop.astrolabe.y);
-      this._showToast(result.message, this.workshop.astrolabe.x, this.workshop.astrolabe.y - 134);
-      // Automatically advance to the next star bearing puzzle after a short celebration
+      if (result.triangulated) {
+        this.sound.playTriangulationSuccess();
+        this.workshop.stoke(this.workshop.astrolabe.x, this.workshop.astrolabe.y);
+      } else {
+        this.sound.playCorrectAlignment();
+        this.workshop.stoke(this.workshop.astrolabe.x, this.workshop.astrolabe.y);
+      }
       const next = this.workshop.interactAstrolabe();
       this._showToast(
         `${result.message} → Next: ${next.name}`,
@@ -460,10 +471,17 @@ window.GameApp.Game = class Game {
         this.workshop.astrolabe.y - 134
       );
     } else {
+      this.sound.playIncorrectAlignment();
       this.workshop.screenShake = Math.min(5, this.workshop.screenShake + 2.4);
       this._showToast(result.message, this.workshop.astrolabe.x, this.workshop.astrolabe.y - 134);
     }
     this._emitTelemetry();
+  }
+
+  toggleMute() {
+    const muted = this.sound.toggleMute();
+    this._emitTelemetry();
+    return muted;
   }
 
   /**
@@ -638,6 +656,7 @@ window.GameApp.Game = class Game {
       animation: this.player.animation,
       isGrounded: this.player.isGrounded,
       showDebug: this.showDebug,
+      muted: this.sound.muted,
       astrolabe: this.workshop.astrolabe.getTelemetry(),
     });
   }

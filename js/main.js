@@ -19,6 +19,7 @@
   // Astrolabe panel elements
   const apPuzzleNameEl = document.getElementById("ap-puzzle-name");
   const apResonancesEl = document.getElementById("ap-resonances");
+  const apProgressPipsEl = document.getElementById("ap-progress-pips");
   const apHealthBarEl = document.getElementById("ap-health-bar");
   const apHealthFillEl = document.getElementById("ap-health-fill");
   const apHealthTextEl = document.getElementById("ap-health-text");
@@ -36,6 +37,7 @@
   const btnNewTarget = document.getElementById("btn-new-target");
 
   const btnStart = document.getElementById("btn-start");
+  const btnMute = document.getElementById("btn-mute");
   const btnDebug = document.getElementById("btn-debug");
   const btnRestart = document.getElementById("btn-restart");
   const btnPause = document.getElementById("btn-pause");
@@ -111,7 +113,15 @@
       hudAstrolabeEl.classList.toggle("aligned", a.locked);
     }
     if (apResonancesEl) {
-      apResonancesEl.textContent = `★ ${a.puzzlesSolved ?? a.resonances}`;
+      const total = a.totalPuzzles || 5;
+      apResonancesEl.textContent = `${a.puzzlesSolved}/${total}`;
+    }
+    if (apProgressPipsEl) {
+      const pips = apProgressPipsEl.querySelectorAll(".ap-pip");
+      const solvedInCycle = a.puzzlesSolved > 0 && a.puzzlesSolved % pips.length === 0 ? pips.length : a.puzzlesSolved % pips.length;
+      pips.forEach((pip, idx) => {
+        pip.classList.toggle("solved", idx < solvedInCycle);
+      });
     }
     if (apHealthFillEl) {
       apHealthFillEl.style.width = `${a.health}%`;
@@ -162,9 +172,16 @@
               if (btnDebug) {
                 btnDebug.classList.toggle("active", p.showDebug);
               }
+              if (btnMute) {
+                btnMute.textContent = p.muted ? "Sound: OFF" : "Sound: ON";
+              }
             };
 
             btnStart.addEventListener("click", () => game.start());
+            btnMute.addEventListener("click", () => {
+              const muted = game.toggleMute();
+              btnMute.textContent = muted ? "Sound: OFF" : "Sound: ON";
+            });
             btnRestart.addEventListener("click", () => game.restart());
             btnPauseRestart.addEventListener("click", () => game.restart());
             btnDebug.addEventListener("click", () => {

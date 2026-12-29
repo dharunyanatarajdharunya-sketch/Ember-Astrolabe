@@ -268,6 +268,89 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     }
   }
 
+  /**
+   * Release a lush steam cloud from the quenching trough.
+   */
+  quenchBurst() {
+    for (let i = 0; i < 16; i++) {
+      const s = this._spawnSteam(false);
+      s.x = 826 + (Math.random() - 0.5) * 90;
+      s.y = 576;
+      s.vy = -(45 + Math.random() * 55);
+      s.alpha = 0.24;
+      s.r = 16 + Math.random() * 14;
+      this.steam.push(s);
+    }
+    if (this.steam.length > 42) {
+      this.steam.splice(0, this.steam.length - 42);
+    }
+  }
+
+  /**
+   * Release a pressurized steam burst from the brass boiler valve.
+   */
+  valveBurst() {
+    this.screenShake = Math.min(5, this.screenShake + 2.2);
+    for (let i = 0; i < 14; i++) {
+      const s = this._spawnSteam(false);
+      s.x = 1126 + (Math.random() - 0.5) * 16;
+      s.y = 370;
+      s.vx = -25 + Math.random() * 50;
+      s.vy = -(75 + Math.random() * 65);
+      s.alpha = 0.28;
+      s.r = 10 + Math.random() * 10;
+      this.steam.push(s);
+    }
+    if (this.steam.length > 42) {
+      this.steam.splice(0, this.steam.length - 42);
+    }
+  }
+
+  /**
+   * Return world boundaries, one-way platform colliders, ladders & interactable props.
+   */
+  getWorldData() {
+    return {
+      bounds: { left: 26, right: 1254, top: 24, bottom: 618 },
+      colliders: [
+        // Left & right wooden mezzanine platforms (one-way standable)
+        { id: "left_platform", x: 0, y: 365, width: 388, height: 22, oneWay: true },
+        { id: "right_platform", x: 886, y: 342, width: 394, height: 22, oneWay: true },
+        // Elevated wooden crates on mezzanines (standable)
+        { id: "left_crate", x: 152, y: 321, width: 48, height: 44, oneWay: true },
+        { id: "right_crate", x: 1020, y: 294, width: 54, height: 48, oneWay: true },
+        // Hero anvil face (standable!)
+        { id: "anvil_top", x: 584, y: 552, width: 108, height: 14, oneWay: true },
+      ],
+      ladders: [
+        { id: "left_ladder", x: 64, y: 365, width: 32, height: 253 },
+        { id: "right_ladder", x: 1190, y: 342, width: 34, height: 276 },
+      ],
+      interactables: [
+        { id: "anvil", x: 638, y: 562, radius: 70, label: "Hammer Blade" },
+        { id: "central_furnace", x: 518, y: 548, radius: 80, label: "Stoke Furnace" },
+        { id: "left_hearth", x: 188, y: 562, radius: 86, label: "Stoke Smelter" },
+        { id: "quenching_trough", x: 826, y: 576, radius: 76, label: "Quench Steam" },
+        { id: "boiler_valve", x: 1074, y: 520, radius: 88, label: "Vent Boiler" },
+        { id: "blueprint_table", x: 968, y: 318, radius: 74, label: "Inspect Blueprint" },
+      ],
+    };
+  }
+
+  /**
+   * Compute the nearest floor/platform surface directly beneath (x, footY) for grounding shadows.
+   */
+  getShadowSurfaceY(x, footY) {
+    const world = this.getWorldData();
+    let bestY = world.bounds.bottom;
+    for (const c of world.colliders) {
+      if (x >= c.x && x <= c.x + c.width && c.y >= footY - 4 && c.y < bestY) {
+        bestY = c.y;
+      }
+    }
+    return bestY;
+  }
+
   /* --------------------------------------------------------------------------
    * STATIC OFFSCREEN CACHING (Stone Hall, Windows, Platforms, Floor)
    * ------------------------------------------------------------------------ */
@@ -1325,7 +1408,7 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
    * FRAME RENDER
    * ------------------------------------------------------------------------ */
 
-  render(ctx) {
+  render(ctx, renderPlayer = null, options = {}) {
     const heatLevel = 0.78 + this.bellowsPower * 0.28 + this.stokeBoost * 0.45 + Math.sin(this.time * 9.5) * 0.04;
     const shakeX = this.screenShake > 0 ? (Math.random() - 0.5) * this.screenShake : 0;
     const shakeY = this.screenShake > 0 ? (Math.random() - 0.5) * this.screenShake : 0;
@@ -1372,6 +1455,16 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     this._renderQuenchingTrough(ctx, heatLevel);
     this._renderHeroAnvilAndBlade(ctx, heatLevel);
 
+    // 10b. Player character integrated cleanly inside the workshop lighting layer
+    if (typeof renderPlayer === "function") {
+      renderPlayer(ctx);
+    }
+
+    // 10c. Optional debug overlay showing platform colliders, ladders & interactable zones
+    if (options.showDebug) {
+      this._renderDebugGeometry(ctx);
+    }
+
     // 11. Steam wisps from quenching trough & brass boiler valve
     this._renderSteam(ctx);
 
@@ -1386,9 +1479,82 @@ window.GameApp.BlacksmithWorkshop = class BlacksmithWorkshop {
     // 14. Additive atmospheric furnace lighting, heat shimmer & pointer aura
     this._renderAtmosphericLighting(ctx, heatLevel);
 
+    // 14b. Diegetic brass interaction prompt above nearby hotspot
+    if (options.activeInteractable) {
+      this._renderInteractPrompt(ctx, options.activeInteractable);
+    }
+
     // 15. Foreground dark silhouette framing chains & gothic vignette
     this._renderForegroundFraming(ctx);
 
+    ctx.restore();
+  }
+
+  _renderInteractPrompt(ctx, item) {
+    const bob = Math.sin(this.time * 4.5) * 4;
+    const px = item.x;
+    const py = item.y - 78 + bob;
+    const text = `[E] ${item.label}`;
+
+    ctx.save();
+    ctx.font = '600 12.5px ui-monospace, Menlo, Consolas, monospace';
+    const w = ctx.measureText(text).width + 20;
+    const h = 26;
+
+    ctx.fillStyle = "rgba(18, 12, 10, 0.86)";
+    ctx.strokeStyle = "rgba(223, 175, 92, 0.85)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px - w * 0.5, py - h * 0.5, w, h, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffe8b8";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, px, py + 0.5);
+    ctx.restore();
+  }
+
+  _renderDebugGeometry(ctx) {
+    const world = this.getWorldData();
+    ctx.save();
+    ctx.font = '600 10px ui-monospace, Menlo, Consolas, monospace';
+
+    // One-way platform colliders
+    for (const c of world.colliders) {
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(c.x, c.y, c.width, c.height);
+      ctx.strokeRect(c.x, c.y, c.width, c.height);
+    }
+
+    // Ladders
+    for (const l of world.ladders) {
+      ctx.strokeStyle = "rgba(167, 139, 250, 0.85)";
+      ctx.fillStyle = "rgba(167, 139, 250, 0.12)";
+      ctx.fillRect(l.x, l.y, l.width, l.height);
+      ctx.strokeRect(l.x, l.y, l.width, l.height);
+    }
+
+    // Interactable radii
+    ctx.setLineDash([4, 4]);
+    for (const item of world.interactables) {
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Solid floor plane
+    ctx.strokeStyle = "#4ade80";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(world.bounds.left, world.bounds.bottom);
+    ctx.lineTo(world.bounds.right, world.bounds.bottom);
+    ctx.stroke();
     ctx.restore();
   }
 

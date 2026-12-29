@@ -45,25 +45,30 @@
         <span class="ap-title">Cinder Astrolabe</span>
         <span class="ap-res" id="ap-resonances">★ 0</span>
       </div>
-      <div class="ap-health-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72" id="ap-health-bar">
+      <div class="ap-health-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"
+        id="ap-health-bar">
         <div class="ap-health-fill" id="ap-health-fill"></div>
         <span class="ap-health-text" id="ap-health-text">CINDER 72%</span>
       </div>
       <div class="ap-row">
         <span class="ap-dot" id="ap-outer-dot" title="Outer Altitude Ring Alignment"></span>
         <span class="ap-name">Outer</span>
-        <span class="ap-deg" id="ap-outer-deg">300°→45°</span>
+        <span class="ap-deg" id="ap-outer-deg"><strong id="ap-outer-pos">300°</strong> <small id="ap-outer-tgt">/
+            45°</small></span>
         <button id="btn-outer-ccw" class="ap-btn" type="button" title="Rotate Outer Ring CCW (1)">↺</button>
         <button id="btn-outer-cw" class="ap-btn" type="button" title="Rotate Outer Ring CW (2)">↻</button>
       </div>
       <div class="ap-row">
         <span class="ap-dot" id="ap-inner-dot" title="Inner Altitude Ring Alignment"></span>
         <span class="ap-name">Inner</span>
-        <span class="ap-deg" id="ap-inner-deg">110°→225°</span>
+        <span class="ap-deg" id="ap-inner-deg"><strong id="ap-inner-pos">110°</strong> <small id="ap-inner-tgt">/
+            225°</small></span>
         <button id="btn-inner-ccw" class="ap-btn" type="button" title="Rotate Inner Ring CCW (3)">↺</button>
         <button id="btn-inner-cw" class="ap-btn" type="button" title="Rotate Inner Ring CW (4)">↻</button>
       </div>
-      <button id="btn-new-target" class="ap-target-btn" type="button" title="Set New Celestial Target Angles">New Target</button>
+      <p class="ap-hint">Keys <kbd>1</kbd><kbd>2</kbd> / <kbd>3</kbd><kbd>4</kbd> • Drag or scroll rings</p>
+      <button id="btn-new-target" class="ap-target-btn" type="button" title="Set New Celestial Target Angles">New
+        Target</button>
     </aside>
 
     <!-- Always-Clear On-Screen Keyboard & Mouse Controls Panel (visible during play) -->
@@ -100,7 +105,8 @@
           align the celestial brass astrolabe.</p>
         <button id="btn-start" class="primary-btn" type="button">Enter Workshop</button>
         <p class="hint"><kbd>A</kbd><kbd>D</kbd> / Click Move • <kbd>W</kbd>/<kbd>Space</kbd> / R-Click Jump •
-          <kbd>E</kbd> Interact • <kbd>R</kbd> Restart</p>
+          <kbd>E</kbd> Interact • <kbd>R</kbd> Restart
+        </p>
       </div>
     </section>
 

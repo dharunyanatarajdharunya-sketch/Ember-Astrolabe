@@ -23,8 +23,10 @@
   const apHealthTextEl = document.getElementById("ap-health-text");
   const apOuterDotEl = document.getElementById("ap-outer-dot");
   const apInnerDotEl = document.getElementById("ap-inner-dot");
-  const apOuterDegEl = document.getElementById("ap-outer-deg");
-  const apInnerDegEl = document.getElementById("ap-inner-deg");
+  const apOuterPosEl = document.getElementById("ap-outer-pos");
+  const apOuterTgtEl = document.getElementById("ap-outer-tgt");
+  const apInnerPosEl = document.getElementById("ap-inner-pos");
+  const apInnerTgtEl = document.getElementById("ap-inner-tgt");
   const btnOuterCCW = document.getElementById("btn-outer-ccw");
   const btnOuterCW = document.getElementById("btn-outer-cw");
   const btnInnerCCW = document.getElementById("btn-inner-ccw");
@@ -118,8 +120,10 @@
     }
     if (apOuterDotEl) apOuterDotEl.classList.toggle("aligned", a.outerAligned);
     if (apInnerDotEl) apInnerDotEl.classList.toggle("aligned", a.innerAligned);
-    if (apOuterDegEl) apOuterDegEl.textContent = `${a.outerAngle}°→${a.outerTarget}°`;
-    if (apInnerDegEl) apInnerDegEl.textContent = `${a.innerAngle}°→${a.innerTarget}°`;
+    if (apOuterPosEl) apOuterPosEl.textContent = `${a.outerAngle}°`;
+    if (apOuterTgtEl) apOuterTgtEl.textContent = a.outerAligned ? "✓" : `/ ${a.outerTarget}°`;
+    if (apInnerPosEl) apInnerPosEl.textContent = `${a.innerAngle}°`;
+    if (apInnerTgtEl) apInnerTgtEl.textContent = a.innerAligned ? "✓" : `/ ${a.innerTarget}°`;
   }
 
   async function init() {

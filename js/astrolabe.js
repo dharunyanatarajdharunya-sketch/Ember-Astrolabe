@@ -109,13 +109,24 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
   }
 
   /**
+   * Rotate a specific altitude ring by an exact degree delta (e.g. mouse wheel notch).
+   * Keeps both rings completely independent.
+   */
+  nudgeRing(ringName, deltaDeg) {
+    const ring = ringName === "outer" ? this.outer : ringName === "inner" ? this.inner : null;
+    if (!ring || !deltaDeg) return;
+    ring.angle = CinderAstrolabe.normalizeDeg(ring.angle + deltaDeg);
+    this._updateAlignment();
+  }
+
+  /**
    * Hit-test a virtual canvas coordinate against the two adjustable rings or core.
    * Returns "outer" | "inner" | "core" | null.
    */
   hitTestRing(px, py) {
     const dist = Math.hypot(px - this.x, py - this.y);
-    if (Math.abs(dist - this.outer.radius) <= 15) return "outer";
-    if (Math.abs(dist - this.inner.radius) <= 15) return "inner";
+    if (Math.abs(dist - this.outer.radius) <= 18) return "outer";
+    if (Math.abs(dist - this.inner.radius) <= 17) return "inner";
     if (dist <= this.coreRadius + 10) return "core";
     return null;
   }
@@ -322,9 +333,9 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     this._renderAltitudeRing(ctx, cx, cy, this.outer, "outer");
     this._renderAltitudeRing(ctx, cx, cy, this.inner, "inner");
 
-    // 8. Dual stationary Alignment Indicator Lamps bolted to left/right yoke shoulders
-    this._renderIndicatorLamp(ctx, cx - this.frameRadius - 24, cy, this.outer.aligned, "OUTER", "1·2");
-    this._renderIndicatorLamp(ctx, cx + this.frameRadius + 24, cy, this.inner.aligned, "INNER", "3·4");
+    // 8. Dual stationary Alignment Indicator Lamps with live ring degree positions
+    this._renderIndicatorLamp(ctx, cx - this.frameRadius - 28, cy, this.outer, "OUTER", "1·2");
+    this._renderIndicatorLamp(ctx, cx + this.frameRadius + 28, cy, this.inner, "INNER", "3·4");
 
     // 9. Central Cinder-Health circular gauge & living ember core
     this._renderCinderCore(ctx, cx, cy, healthFrac, both);
@@ -578,23 +589,50 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    // Small counterweight orb opposite the pointer (180°)
+    // Counterweight orb opposite the pointer (180°)
     ctx.fillStyle = strokeMain;
     ctx.beginPath();
     ctx.arc(-r, 0, isOuter ? 4.2 : 3.5, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
+
+    // Floating exact degree badge right beside the pointer diamond while hovering/dragging
+    if (active) {
+      const a = CinderAstrolabe.degToRad(ring.angle);
+      const bx = cx + Math.cos(a) * (ring.radius + (isOuter ? 28 : 22));
+      const by = cy + Math.sin(a) * (ring.radius + (isOuter ? 28 : 22));
+      const degText = `${Math.round(ring.angle) % 360}°`;
+      ctx.save();
+      ctx.font = '700 10.5px ui-monospace, Menlo, Consolas, monospace';
+      const w = ctx.measureText(degText).width + 10;
+      ctx.fillStyle = "rgba(14, 10, 9, 0.9)";
+      ctx.strokeStyle = strokeMain;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(bx - w * 0.5, by - 9, w, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = aligned ? "#bbf7d0" : "#fef3c7";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(degText, bx, by + 0.5);
+      ctx.restore();
+    }
   }
 
-  _renderIndicatorLamp(ctx, lx, ly, aligned, label, keys) {
+  _renderIndicatorLamp(ctx, lx, ly, ring, label, keys) {
+    const aligned = ring.aligned;
+    const deg = Math.round(ring.angle) % 360;
+    const tgt = Math.round(ring.targetAngle) % 360;
+
     ctx.save();
-    // Brass bezel housing
-    ctx.fillStyle = "#1d1514";
-    ctx.strokeStyle = aligned ? "#4ade80" : "#b58233";
+    // Brass bezel housing enlarged slightly to display live current ring position
+    ctx.fillStyle = "rgba(24, 17, 16, 0.92)";
+    ctx.strokeStyle = aligned ? "#4ade80" : ring.hovered || ring.dragging ? "#fde68a" : "#b58233";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(lx - 26, ly - 30, 52, 60, 8);
+    ctx.roundRect(lx - 31, ly - 40, 62, 82, 8);
     ctx.fill();
     ctx.stroke();
 
@@ -604,7 +642,7 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     ctx.shadowColor = aligned ? "#22c55e" : "#ff4d1a";
     ctx.shadowBlur = aligned ? 14 : 9;
     ctx.beginPath();
-    ctx.arc(lx, ly - 10, 8.5, 0, Math.PI * 2);
+    ctx.arc(lx, ly - 20, 8.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
 
@@ -613,23 +651,28 @@ window.GameApp.CinderAstrolabe = class CinderAstrolabe {
     ctx.lineWidth = 2;
     ctx.beginPath();
     if (aligned) {
-      ctx.moveTo(lx - 4, ly - 10);
-      ctx.lineTo(lx - 1, ly - 7);
-      ctx.lineTo(lx + 4.5, ly - 13.5);
+      ctx.moveTo(lx - 4, ly - 20);
+      ctx.lineTo(lx - 1, ly - 17);
+      ctx.lineTo(lx + 4.5, ly - 23.5);
     } else {
-      ctx.moveTo(lx - 3.5, ly - 10);
-      ctx.lineTo(lx + 3.5, ly - 10);
+      ctx.moveTo(lx - 3.5, ly - 20);
+      ctx.lineTo(lx + 3.5, ly - 20);
     }
     ctx.stroke();
 
-    // Ring label & status text
-    ctx.font = '700 8.5px ui-monospace, Menlo, Consolas, monospace';
+    // Ring label, live current degree position, target & key hint
     ctx.textAlign = "center";
+    ctx.font = '700 8.5px ui-monospace, Menlo, Consolas, monospace';
     ctx.fillStyle = aligned ? "#bbf7d0" : "#fde68a";
-    ctx.fillText(label, lx, ly + 9);
+    ctx.fillText(label, lx, ly - 1);
+
+    ctx.font = '800 13px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillStyle = aligned ? "#4ade80" : "#fff5db";
+    ctx.fillText(`${deg}°`, lx, ly + 15);
+
     ctx.font = '600 8px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillStyle = aligned ? "#4ade80" : "#fca5a5";
-    ctx.fillText(aligned ? "LOCKED" : keys, lx, ly + 21);
+    ctx.fillStyle = aligned ? "#86efac" : "#d6c1a5";
+    ctx.fillText(aligned ? "LOCKED" : `→ ${tgt}° [${keys}]`, lx, ly + 30);
     ctx.restore();
   }
 

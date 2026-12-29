@@ -186,6 +186,25 @@ window.GameApp.Game = class Game {
       this.workshop.setPointer(this.width * 0.5, this.height * 0.5, false);
     });
 
+    // Mouse wheel independently nudges whichever altitude ring the cursor hovers over
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (this.state !== "playing") return;
+        const pos = toWorld(e.clientX, e.clientY);
+        const ringHit = this.workshop.astrolabe.hitTestRing(pos.x, pos.y);
+        if (ringHit === "outer" || ringHit === "inner") {
+          e.preventDefault();
+          const dir = e.deltaY > 0 ? 1 : -1;
+          const stepDeg = e.shiftKey ? 1.5 : 6;
+          this.workshop.astrolabe.nudgeRing(ringHit, dir * stepDeg);
+          this.workshop.astrolabe.setHover(ringHit);
+          this._emitTelemetry();
+        }
+      },
+      { passive: false }
+    );
+
     window.addEventListener("keydown", (e) => {
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
         e.preventDefault();
